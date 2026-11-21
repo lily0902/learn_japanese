@@ -5,6 +5,7 @@ import { Jp } from '../components/Jp';
 import { Hanko } from '../components/Misc';
 import { toast } from '../components/Toast';
 import { getUnit, unitLabel, UNITS } from '../data';
+import { savedScroll, useRememberScroll } from '../lib/scroll';
 import { completeStep, markUpdateSeen } from '../state/actions';
 import { unitProgress, unseenUpdates } from '../state/selectors';
 import { useAppState } from '../state/store';
@@ -25,11 +26,7 @@ export interface StepProps {
   fresh: string[];
 }
 
-/*
- * 單字、文法上次看到的位置（「課-步驟」→ scrollY），只記在這次開啟期間。
- * 會話和練習一離開就從頭開始，記位置沒有意義
- */
-const scrollMemo = new Map<string, number>();
+/** 單字、文法記住看到哪裡；會話和練習一離開就從頭開始，記位置沒有意義 */
 const REMEMBER: StepKey[] = ['vocab', 'grammar'];
 
 export default function UnitPage() {
@@ -50,7 +47,7 @@ export default function UnitPage() {
   // 回到看過的單字／文法就捲回上次的位置；同一課換到其他步驟捲到步驟列；剛進來或換了一課從頂端開始
   useLayoutEffect(() => {
     if (!unit) return;
-    const saved = scrollMemo.get(memoKey);
+    const saved = savedScroll(memoKey);
     const sameUnit = lastUnit.current === unit.id;
     lastUnit.current = unit.id;
     const target = nav?.toFresh ? document.querySelector('.fresh') : null;
@@ -63,14 +60,7 @@ export default function UnitPage() {
     }
   }, [memoKey]);
 
-  // 邊捲邊記。用 layout effect 是為了在內容換掉的同一刻就拿掉監聽，
-  // 不然瀏覽器因為頁面變短而自動修正的捲動位置，會被記成上一個步驟的
-  useLayoutEffect(() => {
-    if (!REMEMBER.includes(current)) return;
-    const save = () => scrollMemo.set(memoKey, window.scrollY);
-    window.addEventListener('scroll', save, { passive: true });
-    return () => window.removeEventListener('scroll', save);
-  }, [memoKey]);
+  useRememberScroll(REMEMBER.includes(current) ? memoKey : null);
 
   if (!unit) return <Navigate to="/toc" replace />;
 

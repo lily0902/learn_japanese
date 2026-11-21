@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
+import { OWN_SCROLL } from '../lib/scroll';
 import { setSpeechRate, stopSpeaking } from '../lib/speech';
 import { setSetting } from '../state/actions';
 import { dueKeys, dueNumberKeys, dueSentenceKeys } from '../state/selectors';
@@ -41,10 +42,10 @@ export function Layout() {
   useEffect(() => { setSpeechRate(rate); }, [rate]);
 
   // 換頁：停止朗讀、回到頂端、把焦點移到主內容（螢幕報讀器友善）
-  // 課程頁要記住看到哪裡，捲動交給課程頁自己處理
+  // 課程頁和目錄要記住看到哪裡，捲動交給它們自己處理
   useEffect(() => {
     stopSpeaking();
-    if (!pathname.startsWith('/unit/')) window.scrollTo(0, 0);
+    if (!OWN_SCROLL.test(pathname)) window.scrollTo(0, 0);
     mainRef.current?.focus({ preventScroll: true });
   }, [pathname]);
 

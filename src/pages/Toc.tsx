@@ -1,10 +1,11 @@
-import { Fragment } from 'react';
+import { Fragment, useLayoutEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { Jp } from '../components/Jp';
 import { Hanko } from '../components/Misc';
 import { EXAMS, examRange, LESSONS, PREP } from '../data';
 import type { Exam, Unit } from '../data/types';
 import { plain } from '../lib/ruby';
+import { savedScroll, useRememberScroll } from '../lib/scroll';
 import { examMinutes, examTotal } from '../quiz/exam';
 import { examProgress, isUnitDone, nextUnit, unitProgress } from '../state/selectors';
 import { useAppState } from '../state/store';
@@ -80,6 +81,9 @@ const examAfter = (unitId: number) => EXAMS.find((e) => e.units[e.units.length -
 export default function Toc() {
   const s = useAppState();
   const nu = nextUnit(s);
+  // 從課程回來時捲回剛才看到的那一課
+  useLayoutEffect(() => { window.scrollTo(0, savedScroll('toc') ?? 0); }, []);
+  useRememberScroll('toc');
   return (
     <>
       <h1 className="page-title">目錄</h1>
