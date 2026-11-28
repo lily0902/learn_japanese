@@ -12,4 +12,5 @@ export const UPDATES: ContentUpdate[] = [
   { id: 3, date: '2026-11-07', unit: 1, step: 'grammar', text: '補充「先生[せんせい]」和中文「先生」的差別', at: ['Ａは Ｂじゃありません'] },
   { id: 4, date: '2026-11-07', unit: 3, step: 'grammar', text: '釐清「どこ」和店員用的「どちら」什麼時候用', at: ['ここ・そこ・あそこ・どこ'] },
   { id: 5, date: '2026-11-18', unit: 4, step: 'grammar', text: '說明單字表的「動詞Ⅰ・Ⅱ・Ⅲ」是什麼', at: ['動詞ます形'] },
+  { id: 6, date: '2026-11-28', unit: 4, step: 'grammar', text: '補上過去式「〜ました・〜ませんでした」的說明，並用例子重講「動詞Ⅰ・Ⅱ・Ⅲ」', at: ['動詞ます形'] },
 ];
