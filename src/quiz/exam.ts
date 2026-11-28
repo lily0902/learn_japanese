@@ -3,6 +3,7 @@ import type { Exam, QuestionWithId, Unit, Vocab } from '../data/types';
 import { normalize } from '../lib/kana';
 import { shuffle } from '../lib/random';
 import { BLANK, kana, plain } from '../lib/ruby';
+import type { ExamAttempt, Tally } from '../state/types';
 
 /*
  * 綜合測驗的出題規則
@@ -95,7 +96,7 @@ export function drawExam(e: Exam): QuestionWithId[] {
 
 /* ---------- 結果分析 ---------- */
 
-export interface Tally { ok: number; total: number }
+export type { Tally };
 const tally = (qs: QuestionWithId[], wrong: Set<string>): Tally =>
   ({ ok: qs.filter((q) => !wrong.has(q.id)).length, total: qs.length });
 
@@ -106,6 +107,10 @@ export const scoreByKind = (qs: QuestionWithId[], wrong: Set<string>) => ({
   grammar: tally(qs.filter((q) => !q.word), wrong),
   vocab: tally(qs.filter((q) => q.word), wrong),
 });
+
+/** 存起來的細項 → 各課分數。之後才加進範圍的課沒有紀錄，略過 */
+export const savedByUnit = (e: Exam, a: ExamAttempt) =>
+  e.units.flatMap((unit) => (a.units[unit.id] ? [{ unit, ...a.units[unit.id] }] : []));
 
 /** 一課錯一半以上（6 題對 3 題以下）就建議回去複習 */
 export const isWeak = ({ ok, total }: Tally) => total > 0 && ok / total <= 0.5;

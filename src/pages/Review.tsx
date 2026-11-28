@@ -230,13 +230,14 @@ function Flashcards({ deck, free = false }: { deck: Deck; free?: boolean }) {
         {flipped && (
           free ? (
             <div className="grades two">
-              <button type="button" className="grade g0" onClick={() => grade(0)}>不記得<small>1</small></button>
-              <button type="button" className="grade g3" onClick={() => grade(2)}>記得<small>2</small></button>
+              <button type="button" className="grade g0" onClick={() => grade(0)}><kbd className="grade-key">1</kbd>不記得</button>
+              <button type="button" className="grade g3" onClick={() => grade(2)}><kbd className="grade-key">2</kbd>記得</button>
             </div>
           ) : (
             <div className="grades">
               {GRADES.map(({ g, label }) => (
                 <button key={g} type="button" className={`grade g${g}`} onClick={() => grade(g)}>
+                  <kbd className="grade-key">{g + 1}</kbd>
                   {label}
                   <small>{intervalLabel(nextInterval(card, g))}</small>
                 </button>
@@ -274,6 +275,9 @@ function Overview() {
   const nDue = dueNumberKeys(s).length;
   const nLearned = numberCount(s);
   const wrongN = wrongIds(s).length;
+  // 只有第一個該做的用主要按鈕，照每天的順序：單字卡 → 例句卡 → 數字卡 → 錯題本（數字練習是選做）
+  const first = due > 0 ? 'cards' : sDue > 0 ? 'sentences' : nDue > 0 ? 'number-cards' : wrongN > 0 ? 'wrong' : null;
+  const btn = (mode: string) => (mode === first ? 'btn primary' : 'btn');
   return (
     <>
       <h1 className="page-title">複習</h1>
@@ -285,7 +289,7 @@ function Overview() {
           <p className="card-sub">已學過 {learned} 個單字。記得兩次以上的單字，會改成看中文想日文。</p>
           {!learned && <p className="card-sub">完成任何一課的「單字」步驟後，單字就會加入這裡。</p>}
           <div className="btn-row">
-            {due > 0 && <Link className="btn primary" to="/review/cards">開始複習</Link>}
+            {due > 0 && <Link className={btn('cards')} to="/review/cards">開始複習</Link>}
             {learned > 0 && <Link className="btn" to="/review/free">隨機練習 20 張</Link>}
           </div>
         </section>
@@ -295,7 +299,7 @@ function Overview() {
           <p className="card-sub">已加入 {sLearned} 句。看中文說出整句日文，同時複習文法和口說。</p>
           {!sLearned && <p className="card-sub">讀完任何一課的「文法」步驟後，每個文法點會挑一句例句加入這裡。</p>}
           <div className="btn-row">
-            {sDue > 0 && <Link className="btn primary" to="/review/sentences">開始說說看</Link>}
+            {sDue > 0 && <Link className={btn('sentences')} to="/review/sentences">開始說說看</Link>}
           </div>
         </section>
         <section className="card">
@@ -304,7 +308,7 @@ function Overview() {
           <p className="card-sub">已加入 {nLearned} 張。日期、年齡、量詞的特殊念法，看到數字就說出來，翻面再對照容易搞混的念法。</p>
           {!nLearned && <p className="card-sub">讀完預備課 2 的「文法」步驟後，特殊念法會每天幾張慢慢加入這裡。</p>}
           <div className="btn-row">
-            {nDue > 0 && <Link className="btn primary" to="/review/number-cards">開始說說看</Link>}
+            {nDue > 0 && <Link className={btn('number-cards')} to="/review/number-cards">開始說說看</Link>}
           </div>
         </section>
         <section className="card">
@@ -312,7 +316,7 @@ function Overview() {
           <p className="big-num">{wrongN}<small>題</small></p>
           <p className="card-sub">練習時答錯的題目會收集在這裡，隔天以後答對就會移除。</p>
           <div className="btn-row">
-            {wrongN > 0 && <Link className="btn primary" to="/review/wrong">開始練習</Link>}
+            {wrongN > 0 && <Link className={btn('wrong')} to="/review/wrong">開始練習</Link>}
           </div>
         </section>
         <section className="card">
@@ -322,7 +326,8 @@ function Overview() {
           </p>
           <p className="card-sub">價錢、時間、日期、年齡與樓層，每次隨機出 10 題。聽日文寫數字，或看數字打念法。</p>
           <div className="btn-row">
-            <Link className="btn primary" to="/review/numbers">開始練習</Link>
+            {/* 沒有到期的卡片時，數字練習就是這頁唯一能做的事 */}
+            <Link className={first ? 'btn' : 'btn primary'} to="/review/numbers">開始練習</Link>
           </div>
         </section>
       </div>

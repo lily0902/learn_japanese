@@ -6,7 +6,7 @@ import { passMark } from '../quiz/exam';
 import { emptyState, normalizeState } from './merge';
 import { numberCardPlan } from './selectors';
 import { getState, setState, update } from './store';
-import { STEPS, type AppState, type Settings, type StepKey } from './types';
+import { STEPS, type AppState, type ExamAttempt, type Settings, type StepKey } from './types';
 
 /**
  * 完成某個步驟。回傳 true 代表「這一課剛好在這次全部完成」。
@@ -129,12 +129,15 @@ export function markUpdateSeen(id: number) {
   });
 }
 
-/** 考完一份綜合測驗（不論分數）。回傳之前的最佳成績 */
-export function finishExam(examId: number, score: number, total: number): number | undefined {
+/** 考完一份綜合測驗（不論分數）：更新最佳成績，細項只留這一次。回傳之前的最佳成績 */
+export function finishExam(examId: number, detail: Omit<ExamAttempt, 't'>): number | undefined {
+  const score = detail.grammar.ok + detail.vocab.ok;
+  const total = detail.grammar.total + detail.vocab.total;
   let prevBest: number | undefined;
   update((s) => {
     const p = (s.exams[examId] ??= {});
     prevBest = p.best;
+    p.last = { ...detail, t: Date.now() };
     if (p.best === undefined || score > p.best) { p.best = score; p.total = total; }
     if (!p.passed && score >= passMark(total)) p.passed = today();
     const d = (s.days[today()] ??= {});

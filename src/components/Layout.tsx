@@ -17,6 +17,9 @@ const NAV: { to: string; label: string; icon: IconName; match?: RegExp }[] = [
   { to: '/settings', label: '設定', icon: 'sliders', match: /^\/settings/ },
 ];
 
+/** 跟 styles.css 的 --paper 一致 */
+const THEME_COLOR = { light: '#FAF7F0', dark: '#1C1B18' } as const;
+
 const SYNC_UI: Record<Exclude<SyncStatus, 'disabled'>, { icon: IconName; label: string }> = {
   'signed-out': { icon: 'cloudOff', label: '尚未登入，進度只存在這台裝置' },
   syncing: { icon: 'refresh', label: '同步中…' },
@@ -38,6 +41,11 @@ export function Layout() {
     const root = document.documentElement;
     if (theme === 'auto') delete root.dataset.theme;
     else root.dataset.theme = theme;
+    // 瀏覽器／PWA 頂端的顏色：index.html 的兩個 meta 只跟系統設定走，手動選了主題就兩個都改成那個主題的紙色
+    document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach((m) => {
+      m.dataset.auto ??= m.content;
+      m.content = theme === 'auto' ? m.dataset.auto : THEME_COLOR[theme];
+    });
   }, [theme]);
   useEffect(() => { setSpeechRate(rate); }, [rate]);
 

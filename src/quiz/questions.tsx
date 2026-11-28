@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { Icon } from '../components/Icon';
 import { Jp, renderRich } from '../components/Jp';
-import { cx, useKey } from '../components/Misc';
+import { cx, rescueFocus, useKey } from '../components/Misc';
 import type { Question } from '../data/types';
 import { matchAnswer, matchDigits, romaToKana } from '../lib/kana';
 import { shuffle } from '../lib/random';
@@ -145,6 +145,22 @@ export function OrderQuestion({ q, onAnswer, nextButton }: QuestionProps<'o'>) {
   const [picked, setPicked] = useState<number[]>([]);
   const [result, setResult] = useState<boolean | null>(null);
   const locked = result !== null;
+  const bankRef = useRef<HTMLDivElement>(null);
+  const answerRef = useRef<HTMLDivElement>(null);
+  const actionsRef = useRef<HTMLDivElement>(null);
+
+  // 點了詞塊之後：移到下一個還沒用的詞塊，全部放完就到「檢查答案」；按「重來」也一樣接住焦點
+  useEffect(() => {
+    if (picked.length === q.w.length) {
+      actionsRef.current?.querySelector<HTMLButtonElement>('.btn.primary:not(:disabled)')?.focus({ preventScroll: true });
+    } else {
+      rescueFocus(bankRef.current, answerRef.current, actionsRef.current);
+    }
+  }, [picked, q.w.length]);
+  // 檢查完「檢查答案」會換成「下一題」：autoFocus 在這裡不可靠，直接把焦點移過去
+  useEffect(() => {
+    if (result !== null) actionsRef.current?.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true });
+  }, [result]);
 
   const check = () => {
     const answer = picked.map((k) => q.w[k]).join('');
@@ -158,7 +174,7 @@ export function OrderQuestion({ q, onAnswer, nextButton }: QuestionProps<'o'>) {
     <>
       <span className="q-type"><Icon name="shuffle" className="ic-sm" />句子重組</span>
       <p className="q-zh">{q.zh}</p>
-      <div className={cx('order-answer', result === true && 'correct', result === false && 'wrong')} aria-label="你排出的句子">
+      <div ref={answerRef} className={cx('order-answer', result === true && 'correct', result === false && 'wrong')} aria-label="你排出的句子">
         {picked.map((k) => (
           <button
             key={k}
@@ -171,7 +187,7 @@ export function OrderQuestion({ q, onAnswer, nextButton }: QuestionProps<'o'>) {
           </button>
         ))}
       </div>
-      <div className="order-bank" aria-label="詞塊">
+      <div ref={bankRef} className="order-bank" aria-label="詞塊">
         {bank.map((k) => (
           <button
             key={k}
@@ -187,7 +203,7 @@ export function OrderQuestion({ q, onAnswer, nextButton }: QuestionProps<'o'>) {
       {result !== null && (
         <Feedback ok={result} explain={q.e} answer={!result ? <Jp text={q.w.join(' ')} /> : undefined} />
       )}
-      <div className="q-actions">
+      <div ref={actionsRef} className="q-actions">
         {result === null ? (
           <>
             <button type="button" className="btn ghost" onClick={() => setPicked([])} disabled={!picked.length}>
@@ -214,8 +230,13 @@ export function InputQuestion({ q, onAnswer, nextButton }: QuestionProps<'i'>) {
   const [empty, setEmpty] = useState(false);
   const [playing, setPlaying] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const actionsRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => { inputRef.current?.focus({ preventScroll: true }); }, []);
+  // 答完之後輸入框變唯讀，焦點移到「下一題」，再按一次 Enter 就能繼續
+  useEffect(() => {
+    if (result !== null) actionsRef.current?.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true });
+  }, [result]);
 
   const play = async () => {
     if (!q.say) return;
@@ -250,7 +271,8 @@ export function InputQuestion({ q, onAnswer, nextButton }: QuestionProps<'i'>) {
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
       e.preventDefault();
-      check();
+      if (result === null) check();
+      else actionsRef.current?.querySelector<HTMLButtonElement>('button')?.click();
     }
   };
 
@@ -320,7 +342,7 @@ export function InputQuestion({ q, onAnswer, nextButton }: QuestionProps<'i'>) {
           answer={!result ? answers.map((a, i) => <span key={a}>{i > 0 && '／'}<Jp text={a} /></span>) : undefined}
         />
       )}
-      <div className="q-actions">
+      <div ref={actionsRef} className="q-actions">
         {result === null ? (
           <>
             <button type="button" className="btn ghost" onClick={() => setHint(true)} disabled={hint}>

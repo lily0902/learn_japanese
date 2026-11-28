@@ -1,7 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { Icon } from '../components/Icon';
 import { Jp, renderRich } from '../components/Jp';
-import { CoverToggle, cx, Zh } from '../components/Misc';
+import { CoverToggle, cx, focusLost, rescueFocus, Zh } from '../components/Misc';
 import { SpeakButton } from '../components/SpeakButton';
 import { toast } from '../components/Toast';
 import type { GrammarPoint } from '../data/types';
@@ -10,25 +10,43 @@ import type { StepProps } from '../pages/UnitPage';
 import { addSentenceCards, scheduleNumberCards } from '../state/actions';
 import { useAppState } from '../state/store';
 
-/** 每個文法點最後的「小試身手」：選錯可以再選，直到選對 */
+/** 每個文法點最後的「小試身手」：選錯會說明原因，可以再選，直到選對 */
 function MiniCheck({ c }: { c: NonNullable<GrammarPoint['c']> }) {
   const order = useMemo(() => shuffle(c.o.map((_, i) => i)), [c]);
   const [wrong, setWrong] = useState<number[]>([]);
   const [solved, setSolved] = useState(false);
+  const boxRef = useRef<HTMLDivElement>(null);
   const last = wrong[wrong.length - 1];
 
   const choose = (k: number) => {
-    if (solved) return;
+    if (solved || wrong.includes(k)) return;
     if (k === 0) setSolved(true);
     else setWrong((w) => [...w, k]);
   };
 
+  // 選過的按鈕會變 disabled：焦點移到這題其他選項，答對後停在這題上，Tab 才能接著往下
+  useEffect(() => {
+    if (!wrong.length && !solved) return;
+    if (solved) {
+      if (focusLost()) boxRef.current?.focus({ preventScroll: true });
+    } else {
+      rescueFocus(boxRef.current);
+    }
+  }, [wrong, solved]);
+
+  // 一頁有好幾題，所以數字鍵只在焦點落在這一題裡面時才作答
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const n = Number(e.key);
+    if (n >= 1 && n <= order.length) { e.preventDefault(); choose(order[n - 1]); }
+  };
+
   return (
-    <div className="mini">
+    <div className="mini" ref={boxRef} tabIndex={-1} onKeyDown={onKeyDown}>
       <p className="mini-label"><Icon name="sparkle" className="ic-sm" />小試身手</p>
       <Jp as="p" className="mini-q" text={c.q} ja={false} fill={solved ? renderRich(c.o[0]) : undefined} />
       <div className="opts">
-        {order.map((k) => (
+        {order.map((k, n) => (
           <button
             key={k}
             type="button"
@@ -36,6 +54,7 @@ function MiniCheck({ c }: { c: NonNullable<GrammarPoint['c']> }) {
             disabled={solved || wrong.includes(k)}
             onClick={() => choose(k)}
           >
+            <span className="key" aria-hidden="true">{n + 1}</span>
             <Jp text={c.o[k]} />
           </button>
         ))}
@@ -48,7 +67,10 @@ function MiniCheck({ c }: { c: NonNullable<GrammarPoint['c']> }) {
       ) : last !== undefined ? (
         <div className="fb bad" role="status">
           <Icon name="x" />
-          <div><b>再想想看～</b><p>可以再選一次。</p></div>
+          <div>
+            <b>再想想看～</b>
+            <Jp as="p" ja={false} text={c.w?.[last - 1] ? `${c.w[last - 1]}再選一次看看。` : '可以再選一次。'} />
+          </div>
         </div>
       ) : null}
     </div>

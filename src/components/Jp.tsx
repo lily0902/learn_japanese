@@ -9,7 +9,7 @@ export function renderRich(text: string, fill?: ReactNode): ReactNode[] {
     part.split(BLANK).forEach((seg, si) => {
       if (si > 0) {
         inner.push(
-          <span key={`b${pi}-${si}`} className="blank" aria-label={fill ? undefined : '空格'}>
+          <span key={`b${pi}-${si}`} className={fill ? 'blank filled' : 'blank'} aria-label={fill ? undefined : '空格'}>
             {fill ?? '　'}
           </span>,
         );

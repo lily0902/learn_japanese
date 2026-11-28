@@ -24,7 +24,15 @@ export interface GrammarPoint {
   /** 注意／台灣人常犯的錯 */
   n?: string;
   /** 小試身手（o[0] 是正確答案） */
-  c?: { q: string; o: string[]; e?: string };
+  c?: {
+    q: string;
+    /** 選項，第一個是正確答案 */
+    o: string[];
+    /** 答對後的說明 */
+    e?: string;
+    /** 選錯時的說明，依序對應 o[1]、o[2]…（說「為什麼不對」，不要直接說出正確答案） */
+    w?: string[];
+  };
 }
 
 /** 會話選項：[日文, 中文, 選錯時的說明]（第一個是正確的） */

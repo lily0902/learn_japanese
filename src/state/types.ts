@@ -22,12 +22,26 @@ export interface UnitProgress {
 /** 錯題：答對時不刪除而是標記 cleared，才能在兩台裝置之間正確合併 */
 export interface WrongEntry { n: number; t: number; cleared?: boolean }
 
-/** 綜合測驗：best 是最佳答對題數，passed 是第一次合格的日期，skipped 是按下「跳過」的時間 */
+/** 答對幾題／共幾題 */
+export interface Tally { ok: number; total: number }
+
+/** 綜合測驗某一次的細項 */
+export interface ExamAttempt {
+  /** 考完的時間（毫秒），同步時取比較新的 */
+  t: number;
+  /** 課號 → 那一課的分數 */
+  units: Record<string, Tally>;
+  grammar: Tally;
+  vocab: Tally;
+}
+
+/** 綜合測驗：best 是最佳答對題數，passed 是第一次合格的日期，skipped 是按下「跳過」的時間，last 是最近一次的細項 */
 export interface ExamProgress {
   best?: number;
   total?: number;
   passed?: string;
   skipped?: number;
+  last?: ExamAttempt;
 }
 
 /** rev：當天複習完單字卡的次數；exam：當天考完綜合測驗的次數 */

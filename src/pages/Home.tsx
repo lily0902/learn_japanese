@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { Jp } from '../components/Jp';
+import { Hanko } from '../components/Misc';
 import { examRange, getUnit, LESSONS, PREP, unitLabel, UNITS } from '../data';
 import type { ContentUpdate } from '../data/types';
 import { addDays, formatLong, formatMonthDay, today, weekday } from '../lib/date';
@@ -22,17 +23,19 @@ function greeting() {
   return 'こんばんは';
 }
 
-function Task({ n, done, optional, title, sub, action }: {
+function Task({ n, done, optional, title, sub, action, checkLabel }: {
   n: number | string;
   done?: boolean;
   optional?: boolean;
   title: ReactNode;
   sub?: ReactNode;
   action?: ReactNode;
+  /** 左邊圓圈的報讀文字（預設是已完成／未完成） */
+  checkLabel?: string;
 }) {
   return (
     <li className={`task ${done ? 'done' : ''} ${optional ? 'optional' : ''}`}>
-      <span className="task-check" aria-label={done ? '已完成' : '未完成'}>
+      <span className="task-check" aria-label={checkLabel ?? (done ? '已完成' : '未完成')}>
         {done ? <Icon name="check" className="ic-sm" /> : n}
       </span>
       <div>
@@ -49,6 +52,7 @@ function UpdateTask({ u }: { u: ContentUpdate }) {
   return (
     <Task
       n="新"
+      checkLabel="內容更新"
       optional
       title={<>{unitLabel(getUnit(u.unit)!)}・{step.label}：<Jp text={u.text} ja={false} /></>}
       sub={`${formatMonthDay(u.date)}補充`}
@@ -67,13 +71,13 @@ function StampCalendar({ days }: { days: Set<string> }) {
   const start = addDays(t, -(weekday(t) + 28));
   const cells = Array.from({ length: 35 }, (_, i) => addDays(start, i));
   return (
-    <div className="calendar" role="grid" aria-label="最近五週的學習紀錄">
+    <div className="calendar" role="list" aria-label="最近五週的學習紀錄">
       {'日一二三四五六'.split('').map((w) => <span key={w} className="cal-head" aria-hidden="true">{w}</span>)}
       {cells.map((d) => {
         const active = days.has(d);
         const cls = ['cal-day', active && 'active', d === t && 'today', d > t && 'future'].filter(Boolean).join(' ');
         return (
-          <span key={d} className={cls} role="gridcell" aria-label={`${d}${active ? '，有學習' : ''}`}>
+          <span key={d} className={cls} role="listitem" aria-label={`${formatMonthDay(d)}${active ? '，有學習' : ''}`}>
             {Number(d.slice(8))}
           </span>
         );
@@ -105,6 +109,18 @@ export default function Home() {
   ].map(({ lv, list }) => ({ lv, done: list.filter((u) => isUnitDone(s, u.id)).length, total: list.length }));
   const doneLabel = doneToday.map(unitLabel).join('、');
 
+  // 主要按鈕只給第一個還沒做的任務，其他用一般按鈕，一眼就知道先做哪個
+  const pending = [
+    !!exam || (doneToday.length === 0 && !!nu),
+    learned > 0 && due > 0,
+    sLearned > 0 && sDue > 0,
+    nLearned > 0 && nDue > 0,
+  ];
+  const firstTask = pending.indexOf(true) + 1;
+  const btn = (n: number) => (n === firstTask ? 'btn primary' : 'btn');
+  // 今天有學（月曆會蓋章）而且沒有剩下的任務：在任務清單上當場蓋章，當作今天的結尾
+  const allDone = firstTask === 0 && activeDays(s).has(today());
+
   // 5 課都完成後，先推薦綜合測驗；可以跳過直接學下一課
   const examSub = exam && (
     <>
@@ -116,7 +132,7 @@ export default function Home() {
     </>
   );
   const examAction = exam && (
-    <Link className="btn primary" to={`/exam/${exam.id}`}>開始測驗<Icon name="arrowRight" /></Link>
+    <Link className={btn(1)} to={`/exam/${exam.id}`}>開始測驗<Icon name="arrowRight" /></Link>
   );
 
   let task1: ReactNode;
@@ -149,7 +165,7 @@ export default function Home() {
         n={1}
         title={<>學習{unitLabel(nu)}「<Jp text={nu.title} />」</>}
         sub={`${nu.zh}・已完成 ${steps} / 4 步驟`}
-        action={<Link className="btn primary" to={`/unit/${nu.id}`}>{steps ? '繼續學習' : '開始學習'}<Icon name="arrowRight" /></Link>}
+        action={<Link className={btn(1)} to={`/unit/${nu.id}`}>{steps ? '繼續學習' : '開始學習'}<Icon name="arrowRight" /></Link>}
       />
     );
   } else {
@@ -165,7 +181,7 @@ export default function Home() {
         n={2}
         title={`複習 ${due} 張到期的單字卡`}
         sub={`大約 ${Math.max(1, Math.ceil((due * 8) / 60))} 分鐘`}
-        action={<Link className="btn primary" to="/review/cards">開始複習<Icon name="arrowRight" /></Link>}
+        action={<Link className={btn(2)} to="/review/cards">開始複習<Icon name="arrowRight" /></Link>}
       />
     );
   } else {
@@ -180,7 +196,7 @@ export default function Home() {
         n={3}
         title={`說出 ${sDue} 句到期的例句`}
         sub={`看中文說日文・大約 ${Math.max(1, Math.ceil((sDue * 20) / 60))} 分鐘`}
-        action={<Link className="btn primary" to="/review/sentences">開始說說看<Icon name="arrowRight" /></Link>}
+        action={<Link className={btn(3)} to="/review/sentences">開始說說看<Icon name="arrowRight" /></Link>}
       />
     );
   } else if (sLearned > 0) {
@@ -196,7 +212,7 @@ export default function Home() {
         n={taskN}
         title={`說出 ${nDue} 張到期的數字卡`}
         sub={`看數字說念法・大約 ${Math.max(1, Math.ceil((nDue * 8) / 60))} 分鐘`}
-        action={<Link className="btn primary" to="/review/number-cards">開始說說看<Icon name="arrowRight" /></Link>}
+        action={<Link className={btn(4)} to="/review/number-cards">開始說說看<Icon name="arrowRight" /></Link>}
       />
     );
   } else if (nLearned > 0) {
@@ -226,7 +242,13 @@ export default function Home() {
       </section>
 
       <section className="card">
-        <h2>今日任務</h2>
+        <div className="today-head">
+          <div>
+            <h2>今日任務</h2>
+            {allDone && <p className="today-done">今天的份都完成了，月曆上也蓋好章了。明天見！</p>}
+          </div>
+          {allDone && <Hanko animate label="今天的任務都完成了">学</Hanko>}
+        </div>
         <ol className="tasks">
           {task1}
           {task2}

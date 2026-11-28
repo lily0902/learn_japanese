@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Icon } from '../components/Icon';
 import { Jp } from '../components/Jp';
-import { CoverToggle, wait } from '../components/Misc';
+import { CoverToggle, coverProps, wait } from '../components/Misc';
 import { SpeakButton } from '../components/SpeakButton';
 import { toast } from '../components/Toast';
 import type { Vocab } from '../data/types';
@@ -40,7 +40,9 @@ export function VocabCard({ w, active = false, fresh = false, extra }: {
   fresh?: boolean;
   extra?: ReactNode;
 }) {
+  const { settings } = useAppState();
   const [show, setShow] = useState(false);
+  const toggle = () => setShow((v) => !v);
   const ref = useRef<HTMLLIElement>(null);
   const note = fresh ? <span className="new-tag">更新</span> : extra;
 
@@ -52,9 +54,10 @@ export function VocabCard({ w, active = false, fresh = false, extra }: {
   }, [active]);
 
   return (
-    <li ref={ref} className={`vcard ${show ? 'show' : ''} ${active ? 'active' : ''} ${fresh ? 'fresh' : ''}`} onClick={() => setShow((v) => !v)}>
+    <li ref={ref} className={`vcard ${show ? 'show' : ''} ${active ? 'active' : ''} ${fresh ? 'fresh' : ''}`} onClick={toggle}>
       <Jp className="v-jp" text={w[0]} as="div" />
-      <div className="v-zh">{w[1]}</div>
+      {/* 整張卡都能點；鍵盤則是 Tab 到中文本身（卡片裡還有發音按鈕，不能把整張卡做成按鈕） */}
+      <div className="v-zh" {...coverProps(settings.hideZh, show, toggle)}>{w[1]}</div>
       {(w[2] || note) && <div className="v-pos">{w[2]}{w[2] && note && '・'}{note}</div>}
       <SpeakButton text={w[0]} useKana />
     </li>

@@ -1,13 +1,14 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Link, Navigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useBlocker, useParams } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { Jp } from '../components/Jp';
 import { Hanko } from '../components/Misc';
 import { examRange, getExam } from '../data';
-import type { Exam, QuestionWithId } from '../data/types';
-import { formatMonthDay } from '../lib/date';
+import type { Exam, QuestionWithId, Unit } from '../data/types';
+import { dayStr, formatMonthDay } from '../lib/date';
 import {
-  drawExam, examMinutes, examTotal, GRAMMAR_PER_UNIT, isWeak, passMark, scoreByKind, scoreByUnit, VOCAB_PER_UNIT,
+  drawExam, examMinutes, examTotal, GRAMMAR_PER_UNIT, isWeak, passMark, savedByUnit, scoreByKind, scoreByUnit,
+  VOCAB_PER_UNIT, type Tally,
 } from '../quiz/exam';
 import { Quiz } from '../quiz/Quiz';
 import { finishExam, recordAnswer, resurfaceWord } from '../state/actions';
@@ -31,6 +32,36 @@ type Phase =
 /** 「第 3 課 場所與購物」：取課名冒號後面的主題 */
 const topic = (zh: string) => zh.split('：').pop();
 
+/** 各課答對格子＋文法／單字分數：結果頁和說明頁的「上次的結果」共用 */
+function UnitScores({ rows, kinds }: { rows: (Tally & { unit: Unit })[]; kinds: { grammar: Tally; vocab: Tally } }) {
+  return (
+    <>
+      <ul className="unit-scores">
+        {rows.map((x) => {
+          const weak = isWeak(x);
+          return (
+            <li key={x.unit.id} className={weak ? 'weak' : undefined}>
+              <span className="us-name">第 {x.unit.id} 課<small>{topic(x.unit.zh)}</small></span>
+              <span className="cells" role="img" aria-label={`答對 ${x.ok} / ${x.total} 題`}>
+                {Array.from({ length: x.total }, (_, i) => <span key={i} className={i < x.ok ? 'on' : undefined} />)}
+              </span>
+              <span className="us-score">{x.ok}/{x.total}</span>
+              {weak && (
+                <Link className="us-review" to={`/unit/${x.unit.id}/grammar`}>
+                  建議複習：回去看第 {x.unit.id} 課的文法<Icon name="arrowRight" className="ic-sm" />
+                </Link>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      <p className="kind-split">
+        文法 {kinds.grammar.ok} / {kinds.grammar.total}・單字 {kinds.vocab.ok} / {kinds.vocab.total}
+      </p>
+    </>
+  );
+}
+
 function ExamBar({ exam, note }: { exam: Exam; note?: string }) {
   return (
     <header className="exam-bar">
@@ -44,6 +75,7 @@ function ExamBar({ exam, note }: { exam: Exam; note?: string }) {
 function ExamIntro({ exam, onStart }: { exam: Exam; onStart: () => void }) {
   const s = useAppState();
   const p = examProgress(s, exam.id);
+  const { last } = p;
   const total = examTotal(exam);
   const undone = exam.units.filter((u) => !isUnitDone(s, u.id));
 
@@ -91,8 +123,18 @@ function ExamIntro({ exam, onStart }: { exam: Exam; onStart: () => void }) {
             {p.best === undefined ? '開始測驗' : '再考一次'}<Icon name="arrowRight" />
           </button>
         </div>
-        <p className="card-sub">每題作答後馬上會看到對錯和解說。中途離開不會保存，下次重新抽題。</p>
+        <p className="card-sub">每題作答後馬上會看到對錯和解說。作答中要離開會先問你；離開的話這次不會保存，下次重新抽題。</p>
       </section>
+
+      {last && (
+        <section className="card exam-last" aria-labelledby="exam-last-title">
+          <h2 id="exam-last-title">上次的結果</h2>
+          <p className="exam-meta">
+            {formatMonthDay(dayStr(new Date(last.t)))}・答對 <b>{last.grammar.ok + last.vocab.ok}</b> / {last.grammar.total + last.vocab.total}
+          </p>
+          <UnitScores rows={savedByUnit(exam, last)} kinds={last} />
+        </section>
+      )}
 
       <section className="card">
         <h2>考試範圍</h2>
@@ -156,28 +198,7 @@ function ExamResult({ exam, r, onRetry, onRestart }: {
 
       <section className="exam-breakdown" aria-labelledby="exam-breakdown-title">
         <h2 id="exam-breakdown-title">各課表現</h2>
-        <ul className="unit-scores">
-          {units.map((x) => {
-            const weak = isWeak(x);
-            return (
-              <li key={x.unit.id} className={weak ? 'weak' : undefined}>
-                <span className="us-name">第 {x.unit.id} 課<small>{topic(x.unit.zh)}</small></span>
-                <span className="cells" role="img" aria-label={`答對 ${x.ok} / ${x.total} 題`}>
-                  {Array.from({ length: x.total }, (_, i) => <span key={i} className={i < x.ok ? 'on' : undefined} />)}
-                </span>
-                <span className="us-score">{x.ok}/{x.total}</span>
-                {weak && (
-                  <Link className="us-review" to={`/unit/${x.unit.id}/grammar`}>
-                    建議複習：回去看第 {x.unit.id} 課的文法<Icon name="arrowRight" className="ic-sm" />
-                  </Link>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-        <p className="kind-split">
-          文法 {kinds.grammar.ok} / {kinds.grammar.total}・單字 {kinds.vocab.ok} / {kinds.vocab.total}
-        </p>
+        <UnitScores rows={units} kinds={kinds} />
       </section>
 
       <div className="btn-row">
@@ -194,13 +215,34 @@ function ExamResult({ exam, r, onRetry, onRestart }: {
 }
 
 /* ---------- 整個流程：說明 → 作答 → 結果（→ 只練錯的） ---------- */
+const LEAVE_MSG = '測驗還沒做完，現在離開的話這次作答不會保存，下次會重新抽題。確定要離開嗎？';
+
+/** 作答中離開（點導覽、上一頁、關分頁、重新整理）先確認，避免誤點就賠掉十幾分鐘 */
+function useGuardLeave(active: boolean) {
+  const blocker = useBlocker(active);
+  useEffect(() => {
+    if (blocker.state !== 'blocked') return;
+    if (window.confirm(LEAVE_MSG)) blocker.proceed();
+    else blocker.reset();
+  }, [blocker]);
+  useEffect(() => {
+    if (!active) return;
+    const onUnload = (e: BeforeUnloadEvent) => { e.preventDefault(); };
+    window.addEventListener('beforeunload', onUnload);
+    return () => window.removeEventListener('beforeunload', onUnload);
+  }, [active]);
+}
+
 function ExamRun({ exam }: { exam: Exam }) {
   const [phase, setPhase] = useState<Phase>({ k: 'intro' });
   useEffect(() => { window.scrollTo(0, 0); }, [phase.k]);
+  useGuardLeave(phase.k === 'test');
 
   const start = (n: number) => setPhase({ k: 'test', qs: drawExam(exam), start: Date.now(), n });
-  const finish = (a: Attempt) => (score: number, total: number, wrongs: QuestionWithId[]) => {
-    const prevBest = finishExam(exam.id, score, total);
+  const finish = (a: Attempt) => (_score: number, _total: number, wrongs: QuestionWithId[]) => {
+    const wrong = new Set(wrongs.map((q) => q.id));
+    const units = Object.fromEntries(scoreByUnit(exam, a.qs, wrong).map(({ unit, ok, total }) => [unit.id, { ok, total }]));
+    const prevBest = finishExam(exam.id, { units, ...scoreByKind(a.qs, wrong) });
     setPhase({ k: 'result', qs: a.qs, wrongs, ms: Date.now() - a.start, prevBest, n: a.n });
   };
 

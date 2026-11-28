@@ -12,8 +12,9 @@
   --ink-3: #736C60;
   --line: #E4DCCB;
   --line-strong: #CDBFA5;
+  --line-field: #8F8575;   /* 輸入框邊框：跟底色要有 3:1 以上，才看得出哪裡可以打字 */
 
-  --shu: #B3362C;          /* 朱色：重點、主要按鈕 */
+  --shu: #B3362C;         /* 朱色：只給印章、品牌、主要按鈕和課號。跟答錯的紅色幾乎同色，選取、狀態、答案都不要用 */
   --on-shu: #FFFFFF;
   --shu-soft: #FBEAE6;
   --ai: #2F4B7C;           /* 藍色：文法、公式 */
@@ -56,6 +57,7 @@
     --ink-3: #A39B8C;
     --line: #3B372F;
     --line-strong: #544D41;
+    --line-field: #807868;
     --shu: #F08C80;
     --on-shu: #2A0E0B;
     --shu-soft: #3B2421;
@@ -83,6 +85,7 @@
   --ink-3: #A39B8C;
   --line: #3B372F;
   --line-strong: #544D41;
+  --line-field: #807868;
   --shu: #F08C80;
   --on-shu: #2A0E0B;
   --shu-soft: #3B2421;
@@ -132,6 +135,9 @@ body.no-furi rt { visibility: hidden; }
 mark { background: linear-gradient(transparent 55%, var(--marker) 55%); color: inherit; padding: 0 .1em; }
 
 :focus-visible { outline: 3px solid var(--ai); outline-offset: 2px; border-radius: 6px; }
+/* 選取文字用螢光筆的黃色，跟課文裡的重點標記同一套 */
+::selection { background: var(--marker); color: inherit; }
+input, textarea { caret-color: var(--ai); }
 
 .skip-link {
   position: absolute; left: 12px; top: -60px; z-index: 100;
@@ -186,7 +192,7 @@ mark { background: linear-gradient(transparent 55%, var(--marker) 55%); color: i
   background: var(--surface); border: 1.5px solid var(--line-strong); font-size: 14px;
   transition: background-color var(--dur-fast), border-color var(--dur-fast);
 }
-.furi-toggle[aria-pressed="true"] { border-color: var(--shu); background: var(--shu-soft); }
+.furi-toggle[aria-pressed="true"] { border-color: var(--ai); background: var(--ai-soft); }
 
 @media (max-width: 767px) {
   .nav {
@@ -200,7 +206,7 @@ mark { background: linear-gradient(transparent 55%, var(--marker) 55%); color: i
     flex: 1; flex-direction: column; gap: 2px; justify-content: center; padding: 0 4px;
     border-radius: 12px; font-size: 12px; min-height: 52px; position: relative;
   }
-  .nav a[aria-current="page"] { background: transparent; color: var(--shu); }
+  .nav a[aria-current="page"] { background: var(--surface-2); color: var(--ink); }
   .nav a[aria-current="page"] .ic { stroke-width: 2.4; }
   .nav .badge { position: absolute; top: 2px; left: calc(50% + 6px); }
   .topbar { backdrop-filter: none; background: var(--paper); }
@@ -284,6 +290,12 @@ main:focus, main:focus-visible { outline: none; }
 .stat .ic { color: var(--shu); }
 
 .tasks { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+/* 今天的任務都做完：標題旁邊當場蓋「学」章 */
+.today-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.today-head:has(.hanko) { margin-bottom: 14px; }
+.today-head:has(.hanko) h2 { margin-bottom: 2px; }
+.today-done { font-size: 14px; color: var(--ink-2); }
+.today-head .hanko { margin: 2px 6px 0 0; }
 .task {
   display: grid; grid-template-columns: auto 1fr auto; gap: 14px; align-items: center;
   padding: 14px; border-radius: var(--r); border: 1.5px dashed var(--line-strong); background: var(--paper);
@@ -323,7 +335,7 @@ main:focus, main:focus-visible { outline: none; }
 .level-row { display: grid; grid-template-columns: 44px 1fr auto; gap: 12px; align-items: center; font-size: 14px; }
 .level-tag { font-weight: 700; font-family: var(--font-head); }
 .bar { height: 10px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
-.bar > span { display: block; height: 100%; border-radius: inherit; background: var(--shu); transition: width 400ms var(--ease-out); }
+.bar > span { display: block; height: 100%; border-radius: inherit; background: var(--ok); transition: width 400ms var(--ease-out); }
 
 /* ---------- TOC ---------- */
 .toc-part { margin-top: 28px; }
@@ -350,7 +362,7 @@ main:focus, main:focus-visible { outline: none; }
 .dots { display: flex; gap: 4px; }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
 .dot.on { background: var(--ok); }
-.toc-next, .new-tag { font-size: 12px; font-weight: 700; color: var(--shu); background: var(--shu-soft); padding: 2px 8px; border-radius: 6px; white-space: nowrap; }
+.toc-next, .new-tag { font-size: 12px; font-weight: 700; color: var(--ai); background: var(--ai-soft); padding: 2px 8px; border-radius: 6px; white-space: nowrap; }
 @media (max-width: 520px) {
   .toc-item { grid-template-columns: 48px 1fr; }
   .toc-status { grid-column: 2; }
@@ -387,7 +399,7 @@ main:focus, main:focus-visible { outline: none; }
 .unit-head h1 { font-family: var(--font-ja); font-weight: 600; font-size: clamp(28px, 6vw, 38px); margin: 6px 0 2px; line-height: 1.6; }
 .unit-zh { font-size: 17px; color: var(--ink-2); font-weight: 500; }
 .goal { margin-top: 12px; font-size: 14px; display: flex; gap: 8px; align-items: flex-start; background: var(--surface-2); padding: 10px 12px; border-radius: var(--r-sm); }
-.goal .ic { color: var(--shu); margin-top: 3px; }
+.goal .ic { color: var(--ai); margin-top: 3px; }
 .unit-head .hanko { position: absolute; right: 18px; top: 18px; }
 
 .steps {
@@ -435,11 +447,14 @@ main:focus, main:focus-visible { outline: none; }
 .v-jp { font-size: 22px; line-height: 1.8; overflow-wrap: anywhere; }
 .v-zh { font-size: 15px; font-weight: 500; }
 .v-pos { font-size: 12px; color: var(--ink-3); }
-.zh-cover .v-zh, .zh-cover .ex-zh, .zh-cover .b-zh {
-  filter: blur(6px); user-select: none; cursor: pointer; transition: filter var(--dur);
+/* 遮住中文：字變透明、只留模糊的陰影。不用 filter: blur，不然鍵盤的 focus 外框也會一起糊掉 */
+.zh-cover .v-zh, .zh-cover .ex-zh, .zh-cover .bubble .b-zh {
+  color: transparent; text-shadow: 0 0 7px var(--ink-2); user-select: none; cursor: pointer;
+  transition: color var(--dur), text-shadow var(--dur), filter var(--dur) var(--ease-out);
 }
-.zh-cover .show .v-zh, .zh-cover .show .ex-zh, .zh-cover .show .b-zh,
-.zh-cover .v-zh.show, .zh-cover .ex-zh.show, .zh-cover .b-zh.show { filter: none; user-select: auto; }
+.zh-cover .show .v-zh, .zh-cover .v-zh.show { color: var(--ink); text-shadow: none; user-select: auto; }
+.zh-cover .show .ex-zh, .zh-cover .ex-zh.show,
+.zh-cover .bubble .show .b-zh, .zh-cover .bubble .b-zh.show { color: var(--ink-2); text-shadow: none; user-select: auto; }
 
 /* Grammar */
 .gpoint {
@@ -474,9 +489,9 @@ main:focus, main:focus-visible { outline: none; }
 .note .ic { color: var(--warn); margin-top: 3px; }
 .note b { color: var(--warn); }
 .mini {
-  border: 2px dashed var(--shu); border-radius: var(--r); padding: 14px; background: var(--surface);
+  border: 2px dashed color-mix(in srgb, var(--ai) 55%, transparent); border-radius: var(--r); padding: 14px; background: var(--surface);
 }
-.mini-label { font-size: 13px; font-weight: 700; color: var(--shu); display: flex; align-items: center; gap: 6px; }
+.mini-label { font-size: 13px; font-weight: 700; color: var(--ai); display: flex; align-items: center; gap: 6px; }
 .mini-q { font-size: 18px; margin: 6px 0 10px; line-height: 2; }
 
 /* Options (shared by mini check & quiz) */
@@ -511,20 +526,22 @@ main:focus, main:focus-visible { outline: none; }
 .fb.ok .ic, .fb.ok b { color: var(--ok); }
 .fb.bad .ic, .fb.bad b { color: var(--bad); }
 
+/* 空格：作答前是中性的底線；作答後填進去的一定是正確答案，用綠色 */
 .blank {
-  display: inline-block; min-width: 3.2em; border-bottom: 2.5px solid var(--shu); margin: 0 .2em;
-  text-align: center; color: var(--shu); line-height: 1.4;
+  display: inline-block; min-width: 3.2em; border-bottom: 2.5px solid var(--ink-3); margin: 0 .2em;
+  text-align: center; line-height: 1.4;
 }
+.blank.filled { border-color: var(--ok); color: var(--ok); }
 
 /* Dialogue */
 .scene {
   display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: start;
   background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 12px 14px; margin: 12px 0;
 }
-.scene .ic { color: var(--shu); margin-top: 3px; }
+.scene .ic { color: var(--ai); margin-top: 3px; }
 .cast { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
 .cast > span { font-size: 13px; padding: 4px 10px; border-radius: 999px; background: var(--surface-2); }
-.cast > span.me { background: var(--shu-soft); color: var(--shu); font-weight: 700; }
+.cast > span.me { background: var(--ai-soft); color: var(--ai); font-weight: 700; }
 .chat {
   display: flex; flex-direction: column; gap: 12px; padding: 16px; min-height: 120px;
   background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg);
@@ -535,7 +552,7 @@ main:focus, main:focus-visible { outline: none; }
   padding: 10px 12px 10px 14px; border-radius: 16px; background: var(--surface-2); border: 1px solid var(--line);
   animation: pop var(--dur) var(--ease-out) both;
 }
-.bubble.me { align-self: flex-end; background: var(--shu-soft); border-color: color-mix(in srgb, var(--shu) 35%, transparent); }
+.bubble.me { align-self: flex-end; background: var(--ai-soft); border-color: color-mix(in srgb, var(--ai) 35%, transparent); }
 .bubble .who { grid-column: 1 / -1; font-size: 12px; color: var(--ink-3); font-weight: 700; }
 .bubble .who .jp { font-weight: 600; }
 .bubble .b-jp { font-size: 18px; line-height: 2; }
@@ -571,11 +588,11 @@ main:focus, main:focus-visible { outline: none; }
 .sec-tools { display: flex; gap: 8px; flex-wrap: wrap; }
 .mode-hint { display: grid; gap: 4px; margin: -2px 0 12px; }
 .mode-hint p { display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: start; font-size: 14px; color: var(--ink-2); }
-.mode-hint .ic { margin-top: 4px; color: var(--shu); }
+.mode-hint .ic { margin-top: 4px; color: var(--ai); }
 .mode-hint b { color: var(--ink); }
 
 /* 自己說：中文提示 → 看答案 → 自評 */
-.say { border: 2px dashed var(--shu); border-radius: var(--r); padding: 14px 16px; background: var(--surface); }
+.say { border: 2px dashed color-mix(in srgb, var(--ai) 55%, transparent); border-radius: var(--r); padding: 14px 16px; background: var(--surface); }
 .say-zh {
   font-family: var(--font-head); font-size: clamp(20px, 4.4vw, 24px); font-weight: 700;
   line-height: 1.6; margin: 2px 0 14px; text-wrap: balance;
@@ -631,7 +648,7 @@ main:focus, main:focus-visible { outline: none; }
 .input-wrap { display: grid; gap: 6px; margin-top: 4px; }
 .input-wrap label { font-size: 14px; font-weight: 700; }
 .ja-input {
-  width: 100%; min-height: 52px; padding: 8px 14px; border-radius: 12px; border: 2px solid var(--line-strong);
+  width: 100%; min-height: 52px; padding: 8px 14px; border-radius: 12px; border: 2px solid var(--line-field);
   background: var(--paper); color: var(--ink); font-family: var(--font-ja); font-size: 20px; font-weight: 600;
 }
 .ja-input:focus { outline: none; border-color: var(--ai); box-shadow: 0 0 0 3px var(--ai-soft); }
@@ -679,7 +696,7 @@ main:focus, main:focus-visible { outline: none; }
 /* 看中文說日文：例句卡、熟了的單字卡 */
 .fc-mode {
   display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px;
-  font-size: 13px; font-weight: 700; color: var(--shu); background: var(--shu-soft);
+  font-size: 13px; font-weight: 700; color: var(--ai); background: var(--ai-soft);
 }
 .fc-zh.big { font-family: var(--font-head); font-size: clamp(26px, 6vw, 34px); line-height: 1.5; }
 .fc-prompt {
@@ -708,6 +725,14 @@ main:focus, main:focus-visible { outline: none; }
   font-weight: 700; font-size: 15px; touch-action: manipulation;
 }
 .grade small { font-weight: 400; font-size: 12px; color: var(--ink-3); }
+.grade { position: relative; }
+/* 鍵盤快捷鍵：跟選擇題的數字鍵同一個樣子；觸控裝置用不到，不顯示 */
+.grade-key {
+  position: absolute; top: 6px; left: 6px; min-width: 20px; height: 20px; padding: 0 4px; border-radius: 5px;
+  display: grid; place-items: center; font: 700 11px/1 var(--font-body); background: var(--surface-2); color: var(--ink-3);
+}
+@media (hover: none) { .grade-key { display: none; } }
+.mini:focus-visible { border-radius: var(--r); outline-offset: 3px; }
 .grade.g0 { border-color: var(--bad); color: var(--bad); }
 .grade.g3 { border-color: var(--ok); color: var(--ok); }
 .grade:active { transform: scale(.97); }
@@ -758,9 +783,9 @@ main:focus, main:focus-visible { outline: none; }
 .switch input:checked + .track { background: var(--ok); }
 .switch input:checked + .track::after { transform: translateX(20px); }
 .switch input:focus-visible + .track { outline: 3px solid var(--ai); outline-offset: 2px; }
-.range { width: 180px; accent-color: var(--shu); }
+.range { width: 180px; accent-color: var(--ai); }
 select.select {
-  min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1.5px solid var(--line-strong);
+  min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1.5px solid var(--line-field);
   background: var(--surface); color: var(--ink); font: inherit; max-width: 240px;
 }
 .danger { color: var(--bad); border-color: var(--bad); }
@@ -812,10 +837,10 @@ select.select {
 .done-title { font-weight: 700; font-size: 18px; display: flex; align-items: center; gap: 8px; color: var(--ok); margin-bottom: 4px; }
 .done-card .btn-row { margin-top: 14px; }
 .said-score { margin-bottom: 4px; }
-.said-score b { color: var(--shu); font-size: 18px; font-variant-numeric: tabular-nums; }
+.said-score b { color: var(--ai); font-size: 18px; font-variant-numeric: tabular-nums; }
 
 .q-unit { float: right; font-size: 12px; font-weight: 700; color: var(--ink-3); background: var(--surface-2); padding: 3px 10px; border-radius: 999px; }
-.big-play.speaking { background: var(--shu); }
+.big-play.speaking { background: var(--ai); }
 .input-hint { font-size: 14px; color: var(--warn); font-weight: 500; }
 
 button.fc { width: 100%; font: inherit; color: inherit; }
@@ -828,7 +853,7 @@ button.fc:focus-visible { outline-offset: 4px; }
 .login-form label { font-size: 14px; font-weight: 700; }
 .input-row { display: flex; gap: 8px; flex-wrap: wrap; }
 .text-input {
-  flex: 1 1 220px; min-height: 48px; padding: 0 14px; border-radius: 12px; border: 1.5px solid var(--line-strong);
+  flex: 1 1 220px; min-height: 48px; padding: 0 14px; border-radius: 12px; border: 1.5px solid var(--line-field);
   background: var(--paper); color: var(--ink); font: inherit; font-size: 16px;
 }
 .text-input:focus { outline: none; border-color: var(--ai); box-shadow: 0 0 0 3px var(--ai-soft); }
@@ -860,7 +885,6 @@ button.fc:focus-visible { outline-offset: 4px; }
 .toc-exam .hanko.sm { font-size: 13px; }
 .exam-best { font-size: 13px; font-weight: 700; color: var(--ai); white-space: nowrap; font-variant-numeric: tabular-nums; }
 
-.exam-head .goal .ic { color: var(--ai); }
 .exam-head .hanko { font-size: 16px; }
 
 .exam-rules h2 { margin-bottom: 8px; }
@@ -896,7 +920,7 @@ button.fc:focus-visible { outline-offset: 4px; }
 .exam-bar span { font-size: 14px; color: var(--ink-2); }
 
 .exam-meta { font-size: 14px; margin-top: 2px; font-variant-numeric: tabular-nums; }
-.result .exam-meta b { color: var(--shu); }
+.result .exam-meta b { color: var(--ok); }
 .exam-result > p:not(.score) + p { margin-top: 6px; }
 .exam-breakdown {
   max-width: 560px; margin: 24px auto 0; padding-top: 20px; border-top: 1px dashed var(--line-strong); text-align: left;
@@ -919,7 +943,10 @@ button.fc:focus-visible { outline-offset: 4px; }
   font-size: 14px; font-weight: 700; color: var(--bad); text-decoration: none;
 }
 .us-review:hover { text-decoration: underline; }
-.result .kind-split { margin-top: 10px; font-size: 14px; font-variant-numeric: tabular-nums; }
+.kind-split { margin-top: 10px; font-size: 14px; font-variant-numeric: tabular-nums; }
+.exam-last h2 { margin-bottom: 2px; }
+.exam-last .exam-meta { margin: 0 0 10px; color: var(--ink-2); }
+.exam-last .exam-meta b { font-size: 18px; font-family: var(--font-head); color: var(--ink); }
 
 .link-btn {
   display: inline-block; padding: 6px 0 2px; border: none; background: none; cursor: pointer;
@@ -944,7 +971,7 @@ button.fc:focus-visible { outline-offset: 4px; }
 }
 .drill-kind:hover, .drill-dir:hover { border-color: var(--ink-3); }
 .drill-kind:active, .drill-dir:active { transform: scale(.98); }
-.drill-kind[aria-pressed="true"], .drill-dir[aria-pressed="true"] { border-color: var(--shu); background: var(--shu-soft); }
+.drill-kind[aria-pressed="true"], .drill-dir[aria-pressed="true"] { border-color: var(--ai); background: var(--ai-soft); }
 .drill-kind { display: grid; gap: 2px; justify-items: start; align-content: center; min-height: 78px; padding: 10px 34px 10px 14px; }
 .drill-sample { font-family: var(--font-ja); font-size: 20px; font-weight: 600; line-height: 1.5; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .drill-label { font-size: 14px; font-weight: 700; color: var(--ink-2); }
@@ -953,8 +980,8 @@ button.fc:focus-visible { outline-offset: 4px; }
 .drill-dir b { display: block; font-size: 16px; }
 .drill-dir small { display: block; font-size: 13px; color: var(--ink-2); }
 .drill-kind[aria-pressed="true"] .drill-label,
-.drill-dir[aria-pressed="true"] .drill-dir-ic { color: var(--shu); }
-.drill-check { position: absolute; top: 10px; right: 10px; color: var(--shu); }
+.drill-dir[aria-pressed="true"] .drill-dir-ic { color: var(--ai); }
+.drill-check { position: absolute; top: 10px; right: 10px; color: var(--ai); }
 .drill-start { margin-top: 26px; }
 .crumb-btn {
   display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 0;

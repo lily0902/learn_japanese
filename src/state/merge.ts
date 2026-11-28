@@ -68,7 +68,7 @@ function mergeUnit(a: UnitProgress = {}, b: UnitProgress = {}): UnitProgress {
   });
 }
 
-/** 綜合測驗：分數取高的、合格日期取早的、跳過只要有一邊按過就算 */
+/** 綜合測驗：分數取高的、合格日期取早的、跳過只要有一邊按過就算、最近一次的細項取比較新的 */
 function mergeExam(a: ExamProgress = {}, b: ExamProgress = {}): ExamProgress {
   const top = (b.best ?? -1) > (a.best ?? -1) ? b : a;
   return compact({
@@ -76,6 +76,7 @@ function mergeExam(a: ExamProgress = {}, b: ExamProgress = {}): ExamProgress {
     total: top.total,
     passed: minDate(a.passed, b.passed),
     skipped: minDefined(a.skipped, b.skipped),
+    last: (b.last?.t ?? 0) > (a.last?.t ?? 0) ? b.last : a.last,
   });
 }
 
@@ -92,7 +93,7 @@ function mergeByTime<T extends { t: number }>(a: Record<string, T>, b: Record<st
  * 合併兩份進度（本機 + 雲端）。規則：
  * - 課程步驟：只要任一邊完成就算完成，時間取最早
  * - 單字卡、錯題、設定：取最後更新的那一份
- * - 綜合測驗：分數取高的、合格日期取早的
+ * - 綜合測驗：分數取高的、合格日期取早的、最近一次的細項取比較新的
  * - 每日紀錄：取較大值
  * - 內容更新的「看過了」：只要任一邊按過就算，時間取最早
  * 這樣手機和電腦都學過，也不會互相蓋掉。
