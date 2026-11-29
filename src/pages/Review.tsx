@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { Jp } from '../components/Jp';
-import { Hanko, useKey } from '../components/Misc';
+import { FalseFriend, Hanko, useKey } from '../components/Misc';
 import { SpeakButton } from '../components/SpeakButton';
 import { getUnit, NUMBER_CARDS, QUESTIONS, SENTENCES, unitLabel, WORDS } from '../data';
 import { shuffle } from '../lib/random';
@@ -45,9 +45,11 @@ function faceOf(key: string, card: Card): Face | null {
     const { w, unit } = word;
     const jp = <Jp className="fc-jp" text={w[0]} />;
     const meta = <span className="fc-meta">{w[2] ? `${w[2]}・` : ''}{unitLabel(unit)}</span>;
+    // 「≠中文」的提醒只放卡背：放正面會洩漏答案
+    const ff = w[3] && <FalseFriend text={w[3]} className="fc-ff" />;
     return card.r >= REVERSE_AFTER
-      ? { produce: true, say: w[0], useKana: true, front: <><span className="fc-zh big">{w[1]}</span>{meta}</>, back: jp }
-      : { produce: false, say: w[0], useKana: true, front: jp, back: <><span className="fc-zh">{w[1]}</span>{meta}</> };
+      ? { produce: true, say: w[0], useKana: true, front: <><span className="fc-zh big">{w[1]}</span>{meta}</>, back: <>{jp}{ff}</> }
+      : { produce: false, say: w[0], useKana: true, front: jp, back: <><span className="fc-zh">{w[1]}</span>{ff}{meta}</> };
   }
   const num = NUMBER_CARDS.get(key);
   if (num) {

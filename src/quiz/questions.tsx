@@ -3,7 +3,7 @@ import { Icon } from '../components/Icon';
 import { Jp, renderRich } from '../components/Jp';
 import { cx, rescueFocus, useKey } from '../components/Misc';
 import type { Question } from '../data/types';
-import { matchAnswer, matchDigits, romaToKana } from '../lib/kana';
+import { hasKanji, judgeAnswer, kanaDiff, matchDigits, romaToKana, type KanaDiff } from '../lib/kana';
 import { shuffle } from '../lib/random';
 import { kana } from '../lib/ruby';
 import { speak, speechSupported, useJapaneseVoices } from '../lib/speech';
@@ -20,7 +20,7 @@ export interface QuestionProps<T extends Question['t']> {
 
 const PRAISE = ['正解！', 'すごい！', 'その通り！', 'いいですね！', '完璧！'];
 
-export function Feedback({ ok, explain, answer }: { ok: boolean; explain?: string; answer?: ReactNode }) {
+export function Feedback({ ok, explain, answer, detail }: { ok: boolean; explain?: string; answer?: ReactNode; detail?: ReactNode }) {
   const praise = useMemo(() => PRAISE[Math.floor(Math.random() * PRAISE.length)], []);
   return (
     <div className={`fb ${ok ? 'ok' : 'bad'}`} role="status">
@@ -28,6 +28,7 @@ export function Feedback({ ok, explain, answer }: { ok: boolean; explain?: strin
       <div>
         <b lang={ok ? 'ja' : undefined}>{ok ? praise : '差一點！'}</b>
         {answer && <p>正確答案：{answer}</p>}
+        {detail}
         {explain && <Jp as="p" ja={false} text={explain} />}
       </div>
     </div>
@@ -223,11 +224,46 @@ export function OrderQuestion({ q, onAnswer, nextButton }: QuestionProps<'o'>) {
 /** 數字題的輸入提示：依答案的格式（3600、9:30、10/17） */
 const numberPlaceholder = (a: string) => (a.includes(':') ? '例：9:30' : a.includes('/') ? '例：10/17' : '輸入數字…');
 
+/** 答錯時跟最接近的答案逐字對照。打的是漢字、或差太多（不是打錯幾個字，是答成別的）就不對照 */
+function closestDiff(typed: string, answers: string[]): KanaDiff | null {
+  if (hasKanji(typed)) return null;
+  let best: KanaDiff | null = null;
+  for (const a of answers) {
+    const d = kanaDiff(typed, kana(a));
+    if (!best || d.distance < best.distance) best = d;
+  }
+  if (!best || best.distance === 0 || best.distance > Math.max(2, Math.ceil([...best.answer].length / 2))) return null;
+  return best;
+}
+
+/** 你打的和正確念法上下對齊：打錯的字劃掉，少打的地方留一格底線，正確的那格標出來 */
+function KanaDiffView({ d }: { d: KanaDiff }) {
+  return (
+    <div className="kdiff">
+      <div className="kdiff-grid" style={{ gridTemplateColumns: `auto repeat(${d.cols.length}, 1.15em)` }} aria-hidden="true">
+        <span className="kdiff-label">你打的</span>
+        {d.cols.map((c, i) => (
+          <span key={`u${i}`} lang="ja" className={cx('kdiff-cell', !c.same && (c.u ? 'x' : 'gap'))}>{c.u}</span>
+        ))}
+        <span className="kdiff-label">正確念法</span>
+        {d.cols.map((c, i) => (
+          <span key={`a${i}`} lang="ja" className={cx('kdiff-cell', !c.same && c.a && 'fix')}>{c.a}</span>
+        ))}
+      </div>
+      <p className="visually-hidden">你打的是 <span lang="ja">{d.user}</span>，正確念法是 <span lang="ja">{d.answer}</span>。</p>
+      {d.tags.length > 0 && <p className="kdiff-tags">這題差在{d.tags.join('、')}。</p>}
+    </div>
+  );
+}
+
 export function InputQuestion({ q, onAnswer, nextButton }: QuestionProps<'i'>) {
   const [value, setValue] = useState('');
   const [result, setResult] = useState<boolean | null>(null);
   const [hint, setHint] = useState(false);
   const [empty, setEmpty] = useState(false);
+  /** 用漢字作答、字也對了，但這題考念法：請他改打假名。written 是日文的寫法（打了繁體字形時才有） */
+  const [retry, setRetry] = useState<{ written?: string } | null>(null);
+  const [miss, setMiss] = useState<KanaDiff | null>(null);
   const [playing, setPlaying] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const actionsRef = useRef<HTMLDivElement>(null);
@@ -254,6 +290,7 @@ export function InputQuestion({ q, onAnswer, nextButton }: QuestionProps<'i'>) {
   const onChange = (e: ChangeEvent<HTMLInputElement>) => {
     const el = e.target;
     setEmpty(false);
+    setRetry(null);
     const composing = (e.nativeEvent as InputEvent).isComposing;
     // 游標在最後面時才自動轉換，避免在中間修改時跳動；數字題不轉
     if (!q.num && !composing && el.selectionStart === el.value.length) setValue(romaToKana(el.value));
@@ -263,7 +300,24 @@ export function InputQuestion({ q, onAnswer, nextButton }: QuestionProps<'i'>) {
   const check = () => {
     if (result !== null) return;
     if (!value.trim()) { setEmpty(true); inputRef.current?.focus(); return; }
-    const ok = q.num ? matchDigits(value, q.a) : matchAnswer(value, q.a);
+    if (q.num) {
+      const ok = matchDigits(value, q.a);
+      setResult(ok);
+      onAnswer(ok);
+      return;
+    }
+    // 結尾還沒轉完的 n 在這裡轉掉，答錯時輸入框才不會留著「ほn」
+    const typed = romaToKana(value, true);
+    setValue(typed);
+    const { verdict, written } = judgeAnswer(typed, q.a);
+    if (verdict === 'kanji') {
+      setRetry({ written });
+      inputRef.current?.focus();
+      inputRef.current?.select();
+      return;
+    }
+    const ok = verdict === 'ok';
+    if (!ok) setMiss(closestDiff(typed, q.a));
     setResult(ok);
     onAnswer(ok);
   };
@@ -297,7 +351,7 @@ export function InputQuestion({ q, onAnswer, nextButton }: QuestionProps<'i'>) {
         as="p"
         className="q-jp"
         text={q.q}
-        fill={result !== null ? renderRich(result ? (q.num ? value.trim() : romaToKana(value, true)) : q.a[0]) : undefined}
+        fill={result !== null ? renderRich(result ? value.trim() : q.a[0]) : undefined}
       />
       <div className="input-wrap">
         <label htmlFor="answer-input">在（　）裡填入答案</label>
@@ -320,9 +374,11 @@ export function InputQuestion({ q, onAnswer, nextButton }: QuestionProps<'i'>) {
           aria-describedby="answer-help"
           aria-invalid={empty || undefined}
         />
-        <p className="input-help" id="answer-help">
+        <p className={cx('input-help', retry && 'attn')} id="answer-help" aria-live="polite">
           {empty
             ? '請先輸入答案喔。'
+            : retry
+              ? <>意思對了！這題考的是念法，請改用假名再打一次。{retry.written && <>日文寫作「<span lang="ja">{retry.written}</span>」。</>}</>
             : q.num
               ? '用阿拉伯數字回答，半形、全形都可以。'
               : '可以直接打羅馬拼音，會自動轉成平假名（nn → ん、xtu → っ、- → ー），也可以用日文輸入法。'}
@@ -340,6 +396,7 @@ export function InputQuestion({ q, onAnswer, nextButton }: QuestionProps<'i'>) {
           ok={result}
           explain={q.e}
           answer={!result ? answers.map((a, i) => <span key={a}>{i > 0 && '／'}<Jp text={a} /></span>) : undefined}
+          detail={!result && miss ? <KanaDiffView d={miss} /> : undefined}
         />
       )}
       <div ref={actionsRef} className="q-actions">

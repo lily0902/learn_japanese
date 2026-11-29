@@ -13,7 +13,7 @@ import { EXAMS, getUnit, LESSONS, NUMBER_CARDS, numberKey, PREP, TOPICS, unitLab
 import { numberCards } from '../src/data/numberCards';
 import type { ContentUpdate, Unit } from '../src/data/types';
 import { today } from '../src/lib/date';
-import { matchAnswer, matchDigits, normalize, romaToKana } from '../src/lib/kana';
+import { judgeAnswer, kanaDiff, matchAnswer, matchDigits, normalize, romaToKana, toShinjitai } from '../src/lib/kana';
 import {
   AGE, FLOOR, HOUR_SPAN, MINUTE, MONTH_SPAN, PEOPLE, PLATFORM, readCounted, readDate, readNumber, readTime, readTsu, ROOM,
   STICK, TIMES, WEEK_SPAN, YEAR, YEN,
@@ -224,9 +224,33 @@ for (const [input, want] of romaCases) {
   if (got !== want) err('羅馬拼音', `${input} → ${got}（應為 ${want}）`);
 }
 if (romaToKana('hon') !== 'ほn') err('羅馬拼音', '輸入中途的 n 不應該馬上變成ん');
+// 打字題是邊打邊轉：每按一個鍵就把整個輸入框轉一次，送出時再轉最後一次
+const typeIn = (keys: string) => romaToKana([...keys].reduce((v, k) => romaToKana(v + k), ''), true);
+for (const [input, want] of [
+  ...romaCases,
+  ['sannin', 'さんにん'], ['onna', 'おんな'], ['kinnen', 'きんねん'], ['konnnichiha', 'こんにちは'],
+  ['shimbun', 'しんぶん'], ['sammai', 'さんまい'], ['tempura', 'てんぷら'], ['hon\'ya', 'ほんや'],
+] as [string, string][]) {
+  const got = typeIn(input);
+  if (got !== want) err('羅馬拼音（邊打邊轉）', `${input} → ${got}（應為 ${want}）`);
+}
 if (!matchAnswer('コーヒー', ['こーひー'])) err('答案比對', '片假名應該等於平假名');
 if (!matchAnswer(' desu。', ['です'])) err('答案比對', '應忽略空白與標點');
 if (!matchAnswer('待って', ['待[ま]って'])) err('答案比對', '漢字答案應該可以通過');
+if (judgeAnswer('二十日', ['二十日[はつか]']).verdict !== 'kanji') err('答案比對', '有標讀音的答案打漢字，要請他改打假名');
+if (judgeAnswer('はつか', ['二十日[はつか]']).verdict !== 'ok') err('答案比對', '打假名要算對');
+if (judgeAnswer('二十八歲', ['二十八歳[にじゅうはっさい]']).written !== '二十八歳') err('答案比對', '繁體字形要提示日文寫法');
+if (judgeAnswer('台灣', ['台湾']).verdict !== 'ok') err('答案比對', '沒標讀音的答案，繁體字形也要算對');
+if (toShinjitai('學生') !== '学生') err('字形', '繁體字形要轉成日文字形');
+for (const [input, answer, tag] of [
+  ['おばさん', 'おばあさん', '長音'], ['とうきょ', 'とうきょう', '長音'], ['きて', 'きって', '促音'],
+  ['なんいん', 'なんにん', null], ['はか', 'ばか', '濁音'], ['きよう', 'きょう', '小字'], ['こひー', 'コーヒー', '長音'],
+] as [string, string, string | null][]) {
+  const got = kanaDiff(input, answer);
+  if (got.distance === 0) err('逐字對照', `${input}／${answer} 應該不一樣`);
+  if (tag && !got.tags.some((t) => t.includes(tag))) err('逐字對照', `${input}／${answer} 應該標出${tag}（得到 ${got.tags.join('、') || '無'}）`);
+}
+if (kanaDiff('コーヒー', 'こーひー').distance !== 0) err('逐字對照', '片假名和平假名應該算同一個字');
 
 // ---- 數字讀音 ----
 const readingCases: [string, string[], string][] = [

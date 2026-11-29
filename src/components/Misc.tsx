@@ -51,6 +51,16 @@ export function Zh({ children, className = '' }: { children: ReactNode; classNam
   );
 }
 
+/** 漢字跟中文一樣、意思不同的提醒（Vocab 第四欄） */
+export function FalseFriend({ text, className }: { text: string; className: string }) {
+  return (
+    <span className={className}>
+      <span className="ff-tag">≠中文</span>
+      <span className="ff-text">{text}</span>
+    </span>
+  );
+}
+
 export function CoverToggle() {
   const { settings } = useAppState();
   return (

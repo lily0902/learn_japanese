@@ -447,6 +447,18 @@ main:focus, main:focus-visible { outline: none; }
 .v-jp { font-size: 22px; line-height: 1.8; overflow-wrap: anywhere; }
 .v-zh { font-size: 15px; font-weight: 500; }
 .v-pos { font-size: 12px; color: var(--ink-3); }
+
+/* ≠中文：漢字跟中文一樣、意思卻不同的字（娘、丈夫、勉強），用提醒的顏色 */
+.ff-tag {
+  display: inline-block; margin-right: 6px; padding: 1px 7px; border-radius: 6px; white-space: nowrap;
+  font-size: 12px; font-weight: 700; color: var(--warn); background: var(--warn-soft);
+}
+.v-ff, .idx-ff, .fc-ff { display: block; font-size: 13px; line-height: 1.6; color: var(--ink-2); }
+.v-ff { margin-top: 6px; }
+.idx-ff { margin-top: 2px; }
+.fc-ff { margin: 4px auto 0; max-width: 26em; font-size: 14px; text-wrap: balance; }
+/* 遮住中文時，說明會洩漏意思：只留標籤當提醒，翻開卡片才顯示 */
+.zh-cover .vcard:not(.show) .v-ff .ff-text { display: none; }
 /* 遮住中文：字變透明、只留模糊的陰影。不用 filter: blur，不然鍵盤的 focus 外框也會一起糊掉 */
 .zh-cover .v-zh, .zh-cover .ex-zh, .zh-cover .bubble .b-zh {
   color: transparent; text-shadow: 0 0 7px var(--ink-2); user-select: none; cursor: pointer;
@@ -655,6 +667,19 @@ main:focus, main:focus-visible { outline: none; }
 .ja-input.correct { border-color: var(--ok); background: var(--ok-soft); }
 .ja-input.wrong { border-color: var(--bad); background: var(--bad-soft); }
 .input-help { font-size: 13px; color: var(--ink-3); }
+/* 用漢字作答、這題要考念法：不是答錯，用提醒的顏色 */
+.input-help.attn { font-size: 14px; color: var(--warn); font-weight: 500; }
+
+/* 打字題答錯：你打的和正確念法上下逐字對齊，差在哪一格一眼就看得到 */
+.kdiff { margin-top: 10px; overflow-x: auto; }
+.kdiff-grid { display: inline-grid; align-items: end; column-gap: 2px; row-gap: 6px; font-size: 20px; }
+.kdiff-label { font-size: 13px; color: var(--ink-2); padding-right: 12px; white-space: nowrap; align-self: center; }
+.kdiff-cell { min-height: 1.5em; line-height: 1.5; text-align: center; border-radius: 6px; }
+.kdiff-cell.x { color: var(--bad); text-decoration: line-through 2px; }
+/* 少打的位置：留一格底線 */
+.kdiff-cell.gap { box-shadow: inset 0 -2.5px 0 var(--bad); border-radius: 0; }
+.kdiff-cell.fix { color: var(--ok); background: var(--surface); box-shadow: inset 0 -2.5px 0 var(--ok); }
+.kdiff-tags { margin-top: 6px; font-weight: 500; }
 
 .listen-play {
   display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 16px 0 18px;

@@ -7,8 +7,12 @@ import type { StepKey } from '../state/types';
  * - **文字** 會顯示成螢光筆重點；（　）會顯示成填空底線
  */
 
-/** [日文, 中文, 詞性] */
-export type Vocab = [jp: string, zh: string, pos?: string];
+/**
+ * [日文, 中文, 詞性, 跟中文不一樣]
+ * 第四欄：漢字跟中文一樣、意思卻不同的字（娘、丈夫、勉強），寫一句提醒，
+ * 例如「中文的『娘』是媽媽；日文是女兒。」卡片上會標「≠中文」。
+ */
+export type Vocab = [jp: string, zh: string, pos?: string, ff?: string];
 
 export interface GrammarPoint {
   /** 句型標題 */

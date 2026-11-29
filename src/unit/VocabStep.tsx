@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Icon } from '../components/Icon';
 import { Jp } from '../components/Jp';
-import { CoverToggle, coverProps, wait } from '../components/Misc';
+import { CoverToggle, coverProps, FalseFriend, wait } from '../components/Misc';
 import { SpeakButton } from '../components/SpeakButton';
 import { toast } from '../components/Toast';
 import type { Vocab } from '../data/types';
@@ -59,6 +59,8 @@ export function VocabCard({ w, active = false, fresh = false, extra }: {
       {/* 整張卡都能點；鍵盤則是 Tab 到中文本身（卡片裡還有發音按鈕，不能把整張卡做成按鈕） */}
       <div className="v-zh" {...coverProps(settings.hideZh, show, toggle)}>{w[1]}</div>
       {(w[2] || note) && <div className="v-pos">{w[2]}{w[2] && note && '・'}{note}</div>}
+      {/* 遮住中文時只留「≠中文」標籤當提醒，說明會洩漏意思，翻開才顯示 */}
+      {w[3] && <FalseFriend text={w[3]} className="v-ff" />}
       <SpeakButton text={w[0]} useKana />
     </li>
   );

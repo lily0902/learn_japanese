@@ -67,7 +67,7 @@ function canAsk(mode: Mode, w: Vocab, pool: Word[]): boolean {
 
 export function vocabQuestion(unit: Unit, w: Vocab, mode: Mode, pool: Word[]): QuestionWithId {
   const key = wordKey(unit.id, w);
-  const base = { id: `v:${key}`, unitId: unit.id, word: key, e: `「${w[0]}」：${w[1]}${w[2] ? `・${w[2]}` : ''}` };
+  const base = { id: `v:${key}`, unitId: unit.id, word: key, e: `「${w[0]}」：${w[1]}${w[2] ? `・${w[2]}` : ''}${w[3] ? `。${w[3]}` : ''}` };
   const options = [w[1], ...distractors(w, pool)];
   if (mode === 'listen') return { ...base, t: 'l', say: kana(w[0]), o: options };
   if (mode === 'write') {
