@@ -177,8 +177,11 @@ const TAG_TEXT = {
 const hira = (c: string | undefined) => (c ? toHiragana(c) : '');
 const noMarks = (c: string) => hira(c).normalize('NFD').replace(/[゙゚]/g, '');
 
+/** 假名的母音（a・i・u・e・o）；ゃゅょ 算它們自己的母音。ん、っ、ー 沒有 */
+export const vowelOf = (c: string | undefined): string | undefined => VOWEL_OF[hira(c)];
+
 /** 接在 prev 後面的 c 是不是把前一個音拉長（おばあさん的あ、とうきょう的う、せんせい的い） */
-function isLong(c: string, prev: string | undefined) {
+export function isLong(c: string, prev: string | undefined) {
   if (c === 'ー') return true;
   const v = VOWEL_OF[hira(prev)];
   return (c === 'あ' && v === 'a') || (c === 'い' && (v === 'i' || v === 'e')) || (c === 'う' && (v === 'u' || v === 'o'))

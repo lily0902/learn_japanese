@@ -39,11 +39,14 @@ function pickVoice(): SpeechSynthesisVoice | null {
 let rate = 0.9;
 export const setSpeechRate = (r: number) => { rate = r; };
 
+/** 慢速：設定的語速再放慢三分之一（0.9 → 0.6），聽長音、促音用 */
+const slowRate = () => Math.max(0.4, rate * 0.65);
+
 /**
  * 朗讀日文。useKana=true 時改用假名唸（單字單獨出現時，避免多音字唸錯）。
- * 回傳的 Promise 在唸完時 resolve。
+ * slow=true 用慢速唸。回傳的 Promise 在唸完時 resolve。
  */
-export function speak(text: string, useKana = false): Promise<boolean> {
+export function speak(text: string, useKana = false, slow = false): Promise<boolean> {
   return new Promise((resolve) => {
     if (!speechSupported) { resolve(false); return; }
     const synth = window.speechSynthesis;
@@ -53,13 +56,14 @@ export function speak(text: string, useKana = false): Promise<boolean> {
     u.lang = 'ja-JP';
     const v = pickVoice();
     if (v) u.voice = v;
-    u.rate = rate;
+    const r = slow ? slowRate() : rate;
+    u.rate = r;
     let finished = false;
     const finish = (ok: boolean) => { if (!finished) { finished = true; resolve(ok); } };
     u.onend = () => finish(true);
     u.onerror = () => finish(false);
     // 有些瀏覽器不會觸發 onend，用計時器保底
-    window.setTimeout(() => finish(true), 1500 + (plain(src).length * 260) / rate);
+    window.setTimeout(() => finish(true), 1500 + (plain(src).length * 260) / r);
     synth.speak(u);
   });
 }

@@ -63,7 +63,12 @@ export type Question =
   /** 句子重組：w 是正確順序，alt 是其他也正確的順序 */
   | { t: 'o'; zh: string; w: string[]; alt?: string[][]; e?: string }
   /** 打字題：a 是所有可接受的答案（say：先朗讀這句再作答；num：用阿拉伯數字作答，只比對數字） */
-  | { t: 'i'; zh: string; q: string; a: string[]; e?: string; say?: string; num?: boolean };
+  | { t: 'i'; zh: string; q: string; a: string[]; e?: string; say?: string; num?: boolean }
+  /**
+   * 聽音辨字（程式從單字變出來，不寫在課程資料裡）：聽 say，選出聽到的假名，o[0] 是正確的。
+   * m 是各選項的中文意思（假的念法沒有意思，留空字串）
+   */
+  | { t: 's'; say: string; o: string[]; m: string[]; e?: string };
 
 export interface Unit {
   id: number;

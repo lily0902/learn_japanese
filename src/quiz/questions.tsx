@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { Icon } from '../components/Icon';
 import { Jp, renderRich } from '../components/Jp';
+import { SpeakButton } from '../components/SpeakButton';
 import { cx, rescueFocus, useKey } from '../components/Misc';
 import type { Question } from '../data/types';
 import { hasKanji, judgeAnswer, kanaDiff, matchDigits, romaToKana, type KanaDiff } from '../lib/kana';
@@ -65,6 +66,18 @@ function Options({ options, jp, onPick, picked }: {
   );
 }
 
+/** 聽力題的大播放鈕，下面一顆慢速再聽：長音、促音用正常速度常常聽不出來 */
+function ListenPlay({ playing, onPlay }: { playing: boolean; onPlay: (slow: boolean) => void }) {
+  return (
+    <div className="listen-play">
+      <button type="button" className={cx('big-play', playing && 'speaking')} onClick={() => onPlay(false)} aria-label="播放題目">
+        <Icon name="volume" />
+      </button>
+      <button type="button" className="btn small ghost" onClick={() => onPlay(true)}>慢速再聽</button>
+    </div>
+  );
+}
+
 export function ChoiceQuestion({ q, onAnswer, nextButton }: QuestionProps<'c'>) {
   const [picked, setPicked] = useState<number | null>(null);
   const pick = (k: number) => {
@@ -92,9 +105,9 @@ export function ListenQuestion({ q, onAnswer, nextButton }: QuestionProps<'l'>) 
   const [playing, setPlaying] = useState(false);
   const voices = useJapaneseVoices();
 
-  const play = async () => {
+  const play = async (slow = false) => {
     setPlaying(true);
-    await speak(q.say);
+    await speak(q.say, false, slow);
     setPlaying(false);
   };
   useEffect(() => {
@@ -114,12 +127,7 @@ export function ListenQuestion({ q, onAnswer, nextButton }: QuestionProps<'l'>) 
     <>
       <span className="q-type"><Icon name="headphones" className="ic-sm" />聽力題</span>
       <p className="q-zh">聽聽看，選出正確的意思。</p>
-      <div className="listen-play">
-        <button type="button" className={cx('big-play', playing && 'speaking')} onClick={() => void play()} aria-label="播放題目">
-          <Icon name="volume" />
-        </button>
-        <span className="hint">可以重複播放</span>
-      </div>
+      <ListenPlay playing={playing} onPlay={(slow) => void play(slow)} />
       {reveal ? (
         <Jp as="p" className="listen-reveal" text={q.say} />
       ) : (!speechSupported || voices.length === 0) && (
@@ -130,6 +138,57 @@ export function ListenQuestion({ q, onAnswer, nextButton }: QuestionProps<'l'>) 
       )}
       <Options options={q.o} jp={false} picked={picked} onPick={pick} />
       {picked !== null && <Feedback ok={picked === 0} explain={q.e} answer={picked !== 0 ? q.o[0] : undefined} />}
+      <div className="q-actions">{picked !== null && nextButton}</div>
+    </>
+  );
+}
+
+/* ---------- 聽音辨字 ---------- */
+export function SoundQuestion({ q, onAnswer, nextButton }: QuestionProps<'s'>) {
+  const [picked, setPicked] = useState<number | null>(null);
+  const [playing, setPlaying] = useState(false);
+
+  const play = async (slow = false) => {
+    setPlaying(true);
+    await speak(q.say, false, slow);
+    setPlaying(false);
+  };
+  useEffect(() => {
+    const t = window.setTimeout(() => void play(), 350);
+    return () => window.clearTimeout(t);
+    // 只在題目出現時自動播放一次
+  }, [q]);
+
+  const pick = (k: number) => {
+    if (picked !== null) return;
+    setPicked(k);
+    onAnswer(k === 0);
+  };
+
+  return (
+    <>
+      <span className="q-type"><Icon name="headphones" className="ic-sm" />聽音辨字</span>
+      <p className="q-zh">聽聽看，你聽到的是哪一個？</p>
+      <ListenPlay playing={playing} onPlay={(slow) => void play(slow)} />
+      <Options options={q.o} jp picked={picked} onPick={pick} />
+      {picked !== null && (
+        <Feedback
+          ok={picked === 0}
+          explain={q.e}
+          detail={
+            // 兩個都能再聽一次，對照差在哪裡
+            <ul className="snd-compare" aria-label="兩個念法對照">
+              {q.o.map((o, i) => (
+                <li key={o}>
+                  <SpeakButton text={o} label={`播放「${o}」`} />
+                  <span lang="ja" className="snd-kana">{o}</span>
+                  <span className="snd-note">{i === 0 ? `剛剛唸的・${q.m[0]}` : q.m[1] || '對照用'}</span>
+                </li>
+              ))}
+            </ul>
+          }
+        />
+      )}
       <div className="q-actions">{picked !== null && nextButton}</div>
     </>
   );
@@ -274,10 +333,10 @@ export function InputQuestion({ q, onAnswer, nextButton }: QuestionProps<'i'>) {
     if (result !== null) actionsRef.current?.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true });
   }, [result]);
 
-  const play = async () => {
+  const play = async (slow = false) => {
     if (!q.say) return;
     setPlaying(true);
-    await speak(q.say);
+    await speak(q.say, false, slow);
     setPlaying(false);
   };
   useEffect(() => {
@@ -340,12 +399,7 @@ export function InputQuestion({ q, onAnswer, nextButton }: QuestionProps<'i'>) {
       </span>
       <p className="q-zh">{q.zh}</p>
       {q.say && (
-        <div className="listen-play">
-          <button type="button" className={cx('big-play', playing && 'speaking')} onClick={() => void play()} aria-label="播放題目">
-            <Icon name="volume" />
-          </button>
-          <span className="hint">可以重複播放</span>
-        </div>
+        <ListenPlay playing={playing} onPlay={(slow) => void play(slow)} />
       )}
       <Jp
         as="p"

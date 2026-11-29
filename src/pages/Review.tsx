@@ -16,7 +16,9 @@ import {
 } from '../state/selectors';
 import { getState, useAppState } from '../state/store';
 import { Quiz } from '../quiz/Quiz';
+import { SOUND_SIZE } from '../quiz/soundDrill';
 import NumberDrill from './NumberDrill';
+import SoundDrill from './SoundDrill';
 
 const GRADES: { g: Grade; label: string }[] = [
   { g: 0, label: '忘記了' },
@@ -353,6 +355,16 @@ function Overview() {
             <Link className={first ? 'btn' : 'btn primary'} to="/review/numbers">開始練習</Link>
           </div>
         </section>
+        <section className="card">
+          <h2><Icon name="volume" />聽音辨字</h2>
+          <p className="drill-preview" lang="ja" aria-hidden="true">
+            {['きて／きって', 'おばさん／おばあさん'].map((x) => <span key={x}>{x}</span>)}
+          </p>
+          <p className="card-sub">長音、促音、清濁音：中文母語者最容易聽漏的音。聽日文選出聽到的是哪一個，每次 {SOUND_SIZE} 題。</p>
+          <div className="btn-row">
+            <Link className="btn" to="/review/sounds">開始練習</Link>
+          </div>
+        </section>
       </div>
     </>
   );
@@ -366,5 +378,6 @@ export default function Review() {
   if (mode === 'number-cards') return <Flashcards key="number-cards" deck="number" />;
   if (mode === 'wrong') return <WrongBook />;
   if (mode === 'numbers') return <NumberDrill />;
+  if (mode === 'sounds') return <SoundDrill />;
   return <Overview />;
 }

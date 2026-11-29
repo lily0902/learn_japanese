@@ -13,6 +13,7 @@ import { EXAMS, getUnit, LESSONS, NUMBER_CARDS, numberKey, PREP, TOPICS, unitLab
 import { numberCards } from '../src/data/numberCards';
 import type { ContentUpdate, Unit } from '../src/data/types';
 import { today } from '../src/lib/date';
+import { drawSounds, SOUND_SIZE, soundVariants } from '../src/quiz/soundDrill';
 import { judgeAnswer, kanaDiff, matchAnswer, matchDigits, meaningFromKanji, normalize, romaToKana, toShinjitai } from '../src/lib/kana';
 import {
   AGE, FLOOR, HOUR_SPAN, MINUTE, MONTH_SPAN, PEOPLE, PLATFORM, readCounted, readDate, readNumber, readTime, readTsu, ROOM,
@@ -251,6 +252,23 @@ for (const [input, answer, tag] of [
   if (tag && !got.tags.some((t) => t.includes(tag))) err('逐字對照', `${input}／${answer} 應該標出${tag}（得到 ${got.tags.join('、') || '無'}）`);
 }
 if (kanaDiff('コーヒー', 'こーひー').distance !== 0) err('逐字對照', '片假名和平假名應該算同一個字');
+// ---- 聽音辨字 ----
+for (const [reading, fake, katakana] of [
+  ['きて', 'きって', false], ['おばさん', 'おばあさん', false], ['おばあさん', 'おばさん', false],
+  ['がっこう', 'がこう', false], ['がっこう', 'がっこ', false], ['かさ', 'がさ', false], ['こーひー', 'こひー', true],
+  ['てすと', 'てーすと', true],
+] as [string, string, boolean][]) {
+  if (!soundVariants(reading, katakana).some((v) => v.fake === fake)) err('聽音辨字', `「${reading}」應該變得出「${fake}」`);
+}
+if (soundVariants('てすと', true).some((v) => v.fake === 'てえすと')) err('聽音辨字', '外來語拉長要用「ー」');
+{
+  const round = drawSounds([]);
+  if (round.length !== SOUND_SIZE) err('聽音辨字', `一輪應該有 ${SOUND_SIZE} 題，現在是 ${round.length} 題`);
+  for (const q of round) {
+    if (q.t !== 's' || q.say !== q.o[0] || q.o[0] === q.o[1]) err('聽音辨字', `題目不對：${JSON.stringify(q)}`);
+  }
+}
+
 for (const [jp, zh, want] of [
   ['電車[でんしゃ]', '電車', true], ['学校[がっこう]', '學校', true], ['来[き]ます', '來', true],
   ['冷蔵庫[れいぞうこ]', '冰箱', false], ['安[やす]い', '便宜', false], ['ありがとう', '謝謝', false],

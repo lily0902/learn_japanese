@@ -4,7 +4,7 @@ import { Hanko } from '../components/Misc';
 import { getUnit, unitLabel } from '../data';
 import type { QuestionWithId } from '../data/types';
 import { recordAnswer } from '../state/actions';
-import { ChoiceQuestion, InputQuestion, ListenQuestion, OrderQuestion } from './questions';
+import { ChoiceQuestion, InputQuestion, ListenQuestion, OrderQuestion, SoundQuestion } from './questions';
 
 interface QuizProps {
   questions: QuestionWithId[];
@@ -114,6 +114,7 @@ export function Quiz({ questions, onFinish, footer, showUnit, tag, record = reco
         {q.t === 'l' && <ListenQuestion key={key} q={q} {...common} />}
         {q.t === 'o' && <OrderQuestion key={key} q={q} {...common} />}
         {q.t === 'i' && <InputQuestion key={key} q={q} {...common} />}
+        {q.t === 's' && <SoundQuestion key={key} q={q} {...common} />}
       </div>
     </div>
   );
