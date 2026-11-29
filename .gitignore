@@ -11,3 +11,4 @@ Thumbs.db
 # 重音查詢的中間檔（scripts/accent/lookup.py）
 scripts/accent/.words.json
 scripts/accent/.cache.json
+__pycache__/
