@@ -8,7 +8,7 @@
 
 輸出：
   scripts/accent/accent-report.csv  全部單字的查詢結果，給人工確認（Excel 可直接開）
-  src/data/accents.ts               狀態是「一致」和「規則」的重音，網站用
+  src/data/accents.ts               「採用」欄有值的重音（一致、規則、採用 Wiktionary、人工決定），網站用
 Wiktionary 的回應快取在 scripts/accent/.cache.json，重跑不會重新下載。
 
 重音的寫法：數字是重音核的位置，0 = 平板（沒有下降），n = 第 n 拍之後下降。
@@ -16,11 +16,13 @@ Wiktionary 的回應快取在 scripts/accent/.cache.json，重跑不會重新下
 
 狀態：
   一致            UniDic 和 Wiktionary 一樣；兩邊列的重音只有部分相同時，採用共同的那個
-  規則            〜ます／〜ません／〜ました，重音核照規則算（見 masu_rule）
+  規則            〜ます／〜ません／〜ました，重音核照規則算（見 masu_rule）；名詞＋に 跟名詞一樣
+  採用 Wiktionary 複合詞 UniDic 沒有整個詞的重音，Wiktionary 有而且註明了出處（acc_ref）：用它的第一個值
+  人工決定        看過報告之後直接決定的（MANUAL）
   不一致          兩邊沒有共同的重音，或規則算出來的跟 Wiktionary 不同 → 人工確認
   缺資料          有一邊查不到 → 人工確認
-  複合詞，需確認  UniDic 切成好幾個詞，又不是規則能處理的 → 人工確認
-  不標            「〜」開頭的詞尾和助詞：單獨標重音沒有意義
+  複合詞，需確認  UniDic 切成好幾個詞，又不是上面能處理的 → 人工確認
+  不標            「〜」開頭的詞尾、助詞，和人工決定不標的（NO_MARK）
 """
 
 import csv
@@ -46,9 +48,24 @@ API = 'https://en.wiktionary.org/w/api.php'
 USER_AGENT = 'learn-japanese-accent-lookup/1.0 (personal Japanese study site; one-off batch at 1 request per second)'
 DELAY = 1.0
 
-OK, RULE, DIFF, MISSING, COMPOUND, SKIP = '一致', '規則', '不一致', '缺資料', '複合詞，需確認', '不標'
-STATUSES = (OK, RULE, DIFF, MISSING, COMPOUND, SKIP)
-ON_SITE = (OK, RULE)
+OK, RULE, WIKI_ONLY, PICKED = '一致', '規則', '採用 Wiktionary', '人工決定'
+DIFF, MISSING, COMPOUND, SKIP = '不一致', '缺資料', '複合詞，需確認', '不標'
+STATUSES = (OK, RULE, WIKI_ONLY, PICKED, DIFF, MISSING, COMPOUND, SKIP)
+
+# ---------- 人工決定（看過 accent-report.csv 之後決定的，重跑也會保留） ----------
+# 直接採用的重音
+MANUAL = {
+    'いってきます': 5, 'いってらっしゃい': 6, 'ありがとうございます': 2, '一緒に': 0, '実は': 2,
+    '何曜日': 3, 'お兄さん': 2, 'お酒': 0, '一人で': 2, 'かしこまりました': 6,
+}
+# UniDic 的切法套不上規則，但前面其實是一個名詞：查名詞的重音，兩邊一致才套規則
+#   名詞＋します → 跟〜します的規則一樣；名詞＋に → 跟名詞一樣
+NOUN_HEAD = {'お願いします': ('お願い', 'おねがい'), '自由に': ('自由', 'じゆう')}
+# 不標重音
+NO_MARK = {
+    'もう一度お願いします', 'どうぞよろしくお願いします', 'いいですね', '背が高い', '頭がいい',
+    '役に立ちます', '連れて行きます', 'ご覧になります', 'ううん',
+}
 
 KANA_ONLY = re.compile(r'[ぁ-ゖァ-ヶー]+')
 SMALL = 'ゃゅょぁぃぅぇぉゎャュョァィゥェォヮ'
@@ -436,60 +453,102 @@ def masu_rule(nodes, reading: str):
     return None
 
 
-def classify(word: str, reading: str):
-    """回傳 CSV 的一列（不含「出現在」）和採用的重音"""
-    def row(check: Check | None, status, accent=None, base='', base_acc='', notes=()):
+class Result:
+    """CSV 的一列：check 是整個詞兩邊查的結果（不標的詞沒有查）"""
+
+    def __init__(self, check: Check | None, status: str, accent: int | None = None,
+                 base: str = '', base_acc: str = '', notes=()):
+        self.check, self.status, self.accent = check, status, accent
+        self.base, self.base_acc, self.notes = base, base_acc, list(notes)
+
+    def cells(self, word: str, reading: str) -> list[str]:
+        c = self.check
         return [
             word, reading,
-            check.u_shown if check else '',
-            joined(check.wiki.acc) if check else '',
-            ','.join(check.wiki.refs) if check else '',
-            status,
-            '' if accent is None else str(accent),
-            base, base_acc,
-            '；'.join(dict.fromkeys([*(check.notes if check else []), *notes])),
-        ], accent
+            c.u_shown if c else '',
+            joined(c.wiki.acc) if c else '',
+            ','.join(c.wiki.refs) if c else '',
+            self.status,
+            '' if self.accent is None else str(self.accent),
+            self.base, self.base_acc,
+            '；'.join(dict.fromkeys([*(c.notes if c else []), *self.notes])),
+        ]
 
+
+def noun_rule(noun: str, noun_reading: str, tail: str, n: int):
+    """
+    名詞後面接〜します／〜に：查名詞本身的重音（兩邊要一致），回傳（重音或 None, 名詞的 Check, 備註）
+      〜します：名詞是平板 → 核在「ま」；名詞不是平板 → 核 = 名詞的核
+      〜に：跟名詞一樣
+    """
+    lemma = Check(noun, noun_reading)
+    if lemma.status != OK:
+        return None, lemma, f'名詞「{noun}」兩邊沒有一致的重音，套不了規則'
+    if tail.startswith('し') and tail[1:] in MASU_TAILS:
+        if lemma.accent == 0:
+            return n - MASU_TAILS[tail[1:]], lemma, '名詞是平板，核在「ま」'
+        return lemma.accent, lemma, f'名詞是 {lemma.accent}，核跟名詞一樣'
+    return lemma.accent, lemma, f'名詞＋{tail}：核跟名詞一樣'
+
+
+def auto_classify(word: str, reading: str) -> Result:
     if word.startswith('〜'):
-        return row(None, SKIP, notes=['「〜」開頭的詞尾'])
+        return Result(None, SKIP, notes=['「〜」開頭的詞尾'])
+    if word in NO_MARK:
+        return Result(None, SKIP, notes=['人工決定不標'])
     nodes, matched = unidic_nodes(word, reading)
     if len(nodes) == 1 and feat(nodes[0], 'pos1') == '助詞':
-        return row(None, SKIP, notes=['助詞'])
+        return Result(None, SKIP, notes=['助詞'])
 
     check = Check(word, reading, nodes, matched)
     if len(nodes) == 1:
-        return row(check, check.status, check.accent)
+        return Result(check, check.status, check.accent)
 
-    rule = masu_rule(nodes, reading) if matched else None
-    if not rule:
-        return row(check, COMPOUND)
-
-    kind, back, head = rule
     n = mora_count(reading)
-    check.notes = []  # 整個〜ます形本來就很少有自己的頁面，「沒有這個頁面」不用寫
-    if kind == 'verb':
-        base, base_reading = feat(head, 'orthBase'), hira(feat(head, 'kanaBase'))
-        lemma = Check(base, base_reading)
-        accent = n - back
-        base_col = f'{base}（{base_reading}）'
-        notes = []
+    rule = masu_rule(nodes, reading) if matched else None
+    if word in NOUN_HEAD:
+        noun, noun_reading = NOUN_HEAD[word]
+        accent, lemma, note = noun_rule(noun, noun_reading, word[len(noun):], n)
+        base_col, notes = f'{noun}（{noun_reading}）名詞', [note]
+        if accent is not None:
+            check.notes = []
+    elif rule:
+        kind, back, head = rule
+        check.notes = []  # 整個〜ます形本來就很少有自己的頁面，「沒有這個頁面」不用寫
+        if kind == 'verb':
+            base, base_reading = feat(head, 'orthBase'), hira(feat(head, 'kanaBase'))
+            lemma = Check(base, base_reading)
+            accent, base_col, notes = n - back, f'{base}（{base_reading}）', []
+            # 〜ます形那段的 aType 就是辭書形的重音；兩個不一樣，表示查辭書形時配到別的同音字（かける：掛ける／欠ける）
+            token_acc = accents_of(feat(head, 'aType'))
+            if lemma.accent is not None and token_acc and lemma.accent not in token_acc:
+                notes.append(f'辭書形可能配到同音字（〜ます形那段是 {joined(token_acc)}）')
+        else:
+            noun, noun_reading = head.surface, hira(feat(head, 'kana'))
+            accent, lemma, note = noun_rule(noun, noun_reading, word[len(noun):], n)
+            base_col, notes = f'{noun}（{noun_reading}）名詞', [note]
     else:
-        noun, noun_reading = head.surface, hira(feat(head, 'kana'))
-        lemma = Check(noun, noun_reading)
-        base_col = f'{noun}（{noun_reading}）名詞'
-        if lemma.accent is None:
-            return row(check, COMPOUND, base=base_col, base_acc=lemma.summary(),
-                       notes=[f'名詞「{noun}」的重音{lemma.status}，套不了規則'])
-        accent = n - back if lemma.accent == 0 else lemma.accent
-        notes = [f'名詞是{"平板，核在「ま」" if lemma.accent == 0 else f" {lemma.accent}，核跟名詞一樣"}']
+        return Result(check, COMPOUND)
 
+    if accent is None:
+        return Result(check, COMPOUND, None, base_col, lemma.summary(), notes)
     w_acc = check.wiki.acc
     if w_acc and accent not in w_acc:
-        return row(check, DIFF, base=base_col, base_acc=lemma.summary(),
-                   notes=[*notes, f'規則推出 {accent}，Wiktionary 是 {joined(w_acc)}'])
+        return Result(check, DIFF, None, base_col, lemma.summary(),
+                      [*notes, f'規則推出 {accent}，Wiktionary 是 {joined(w_acc)}'])
     if w_acc:
         notes.append(f'Wiktionary 也是 {accent}')
-    return row(check, RULE, accent, base_col, lemma.summary(), notes)
+    return Result(check, RULE, accent, base_col, lemma.summary(), notes)
+
+
+def classify(word: str, reading: str) -> Result:
+    """先自動判斷，再套用人工決定"""
+    r = auto_classify(word, reading)
+    if word in MANUAL:
+        r.status, r.accent = PICKED, MANUAL[word]
+    elif r.status == COMPOUND and r.check and r.check.wiki.refs:
+        r.status, r.accent = WIKI_ONLY, r.check.wiki.acc[0]
+    return r
 
 
 def main():
@@ -502,10 +561,10 @@ def main():
     for n, w in enumerate(words, 1):
         if n % 50 == 0:
             print(f'{n}/{len(words)}', file=sys.stderr)
-        cells, accent = classify(w['word'], w['reading'])
-        rows.append([*cells, '、'.join(w['units'])])
-        if accent is not None:
-            accents[w['jp']] = accent
+        r = classify(w['word'], w['reading'])
+        rows.append([*r.cells(w['word'], w['reading']), '、'.join(w['units'])])
+        if r.accent is not None:
+            accents[w['jp']] = r.accent
         CACHE.write_text(json.dumps(cache, ensure_ascii=False), encoding='utf-8')
 
     with REPORT.open('w', encoding='utf-8-sig', newline='') as f:
@@ -523,7 +582,7 @@ def main():
     OUT_TS.write_text(
         '/*\n'
         ' * 單字的重音：由 scripts/accent/lookup.py 產生，不要手動修改。\n'
-        ' * 收 UniDic 和 Wiktionary 一致的，和〜ます形照規則推出來的；\n'
+        ' * 收 UniDic 和 Wiktionary 一致的、〜ます形照規則推出來的、複合詞採用 Wiktionary 有出處的，和人工決定的；\n'
         ' * 其他的列在 scripts/accent/accent-report.csv 等人工確認。\n'
         ' * key 是單字（Vocab 第一欄），值是重音核的位置：0 = 平板，n = 第 n 拍之後下降。\n'
         ' */\n'

@@ -492,8 +492,10 @@ body.no-furi .vcard.show .v-jp rt { visibility: visible; }
 .pm.hi.rise.drop { box-shadow: inset var(--pl) var(--pl) 0 var(--ai), inset calc(-1 * var(--pl)) 0 0 var(--ai); }
 .pitch-type { font-size: 12px; font-weight: 500; color: var(--ink-3); white-space: nowrap; }
 .v-acc { margin: -2px 0 2px; font-size: 15px; }
-/* 8 個字以上的念法（しゅうしょくします）：卡片右邊要留給朗讀按鈕，字小一點才放得下 */
+/* 8 個字以上的念法（しゅうしょくします）：卡片右邊要留給朗讀按鈕，字小一點才放得下；10 個字以上（ありがとうございます）再小一級 */
 .v-acc.pitch-long { font-size: 13px; }
+.v-acc.pitch-xlong { font-size: 12px; }
+.v-acc.pitch-xlong .pm { padding: 0 .02em; }
 .fc-acc { justify-content: center; font-size: 18px; }
 .fc-reading.pitch { justify-content: center; }
 .fc-reading .pitch-type { font-size: 13px; font-family: var(--font-body); }

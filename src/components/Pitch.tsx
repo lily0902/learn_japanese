@@ -11,7 +11,10 @@ import { cx } from './Misc';
 export function Pitch({ reading, accent, className }: { reading: string; accent: number; className?: string }) {
   const { morae, high, type } = pitchPattern(reading, accent);
   return (
-    <span className={cx('pitch', className, reading.length > 7 && 'pitch-long')} aria-label={`重音：${reading}，${type}型（${accent}）`}>
+    <span
+      className={cx('pitch', className, reading.length > 9 ? 'pitch-xlong' : reading.length > 7 && 'pitch-long')}
+      aria-label={`重音：${reading}，${type}型（${accent}）`}
+    >
       <span className="pitch-kana" lang="ja" aria-hidden="true">
         {morae.map((m, i) => (
           <span
