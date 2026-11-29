@@ -1,7 +1,7 @@
 /*
  * 單字的重音：由 scripts/accent/lookup.py 產生，不要手動修改。
  * 收 UniDic 和 Wiktionary 一致的、〜ます形照規則推出來的、複合詞採用 Wiktionary 有出處的、
- * 照構詞規律推論的，和 ja／en 兩個 Wiktionary 一致的；
+ * 照構詞規律推論的、ja／en 兩個 Wiktionary 一致的，和查過辭典的（checked.csv）；
  * 其他的列在 scripts/accent/accent-report.csv 等人工確認。
  * key 是單字（Vocab 第一欄），值是重音核的位置：0 = 平板，n = 第 n 拍之後下降。
  */

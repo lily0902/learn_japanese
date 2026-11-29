@@ -8,7 +8,9 @@
 
 輸出：
   scripts/accent/accent-report.csv  全部單字的查詢結果，給人工確認（Excel 可直接開）
-  src/data/accents.ts               「採用」欄有值的重音（一致、規則、採用 Wiktionary、規則推論、兩個 Wiktionary 一致），網站用
+  src/data/accents.ts               「採用」欄有值的重音（一致、規則、採用 Wiktionary、規則推論、兩個 Wiktionary 一致、人工確認），網站用
+輸入：
+  scripts/accent/checked.csv        查過辭典的重音，自己填（「採用」欄是腳本產生的，填在 accent-report.csv 會被蓋掉）
 Wiktionary 的回應快取在 scripts/accent/.cache.json，重跑不會重新下載。
 
 重音的寫法：數字是重音核的位置，0 = 平板（沒有下降），n = 第 n 拍之後下降。
@@ -19,7 +21,9 @@ Wiktionary 的回應快取在 scripts/accent/.cache.json，重跑不會重新下
   規則            〜ます／〜ません／〜ました，重音核照規則算（見 masu_rule）；名詞＋に 跟名詞一樣
   採用 Wiktionary 複合詞 UniDic 沒有整個詞的重音，Wiktionary 有而且註明了出處（acc_ref）：用它的第一個值
   規則推論        看過報告之後，照構詞規律直接決定的（MANUAL）
-  兩個 Wiktionary 一致  其他方法都查不到時，再查 ja.wiktionary，跟 en.wiktionary 一樣才採用
+  兩個 Wiktionary 一致  其他方法都查不到時，再查 ja.wiktionary，跟 en.wiktionary 一樣才採用。
+                  ja 和 en 的編者常常互相參考，不算完全獨立，比「一致」弱
+  人工確認        有人查過辭典、填在 checked.csv 的，優先於上面所有判斷
   不一致          兩邊沒有共同的重音，或規則算出來的跟 Wiktionary 不同 → 人工確認
   缺資料          有一邊查不到 → 人工確認
   複合詞，需確認  UniDic 切成好幾個詞，又不是上面能處理的 → 人工確認
@@ -49,8 +53,10 @@ USER_AGENT = 'learn-japanese-accent-lookup/1.0 (personal Japanese study site; on
 DELAY = 1.0
 
 OK, RULE, WIKI_ONLY, INFERRED, TWO_WIKIS = '一致', '規則', '採用 Wiktionary', '規則推論', '兩個 Wiktionary 一致'
+HUMAN = '人工確認'
 DIFF, MISSING, COMPOUND, SKIP = '不一致', '缺資料', '複合詞，需確認', '不標'
-STATUSES = (OK, RULE, WIKI_ONLY, INFERRED, TWO_WIKIS, DIFF, MISSING, COMPOUND, SKIP)
+STATUSES = (OK, RULE, WIKI_ONLY, INFERRED, TWO_WIKIS, HUMAN, DIFF, MISSING, COMPOUND, SKIP)
+CHECKED_FILE = HERE / 'checked.csv'
 UNRESOLVED = (DIFF, MISSING, COMPOUND)
 
 # ---------- 人工決定（看過 accent-report.csv 之後決定的，重跑也會保留） ----------
@@ -613,12 +619,42 @@ def auto_classify(word: str, reading: str) -> Result:
     return Result(check, ok_status, accent, base_col, lemma.summary(), notes)
 
 
+def load_checked() -> dict[tuple[str, str], tuple[int, str]]:
+    """
+    checked.csv：查過辭典的重音（單字, 讀音, 重音, 出處, 目前的資料）。重音空白的列不算。
+    用 Excel 編輯的話，存檔要選「CSV UTF-8（逗號分隔）」，不然日文會變成問號
+    """
+    if not CHECKED_FILE.exists():
+        return {}
+    try:
+        rows = list(csv.DictReader(CHECKED_FILE.open(encoding='utf-8-sig', newline='')))
+    except UnicodeDecodeError:
+        sys.exit('checked.csv 不是 UTF-8：用 Excel 存檔時請選「CSV UTF-8（逗號分隔）」')
+    out = {}
+    for r in rows:
+        word, reading, value = (r.get(k, '').strip() for k in ('單字', '讀音', '重音'))
+        if not value:
+            continue
+        if not value.isdigit() or int(value) > mora_count(reading):
+            sys.exit(f'checked.csv：「{word}」的重音要寫 0～{mora_count(reading)} 的數字（0 = 平板），現在是「{value}」')
+        out[(word, reading)] = (int(value), r.get('出處', '').strip())
+    return out
+
+
+CHECKED = load_checked()
+
+
 def classify(word: str, reading: str) -> Result:
     """
-    先自動判斷，再套用人工決定；複合詞 Wiktionary 有出處的直接採用；
+    查過辭典的（checked.csv）優先；再來是自動判斷，套用人工決定；複合詞 Wiktionary 有出處的直接採用；
     還是查不到的，再查 ja.wiktionary，跟 en.wiktionary 一樣才採用
     """
     r = auto_classify(word, reading)
+    if (word, reading) in CHECKED:
+        r.accent, source = CHECKED[(word, reading)]
+        r.status = HUMAN
+        r.notes.append(f'出處：{source}' if source else '人工確認（沒寫出處）')
+        return r
     if word in MANUAL:
         r.status, r.accent = INFERRED, MANUAL[word]
     elif r.status == COMPOUND and r.check and r.check.wiki.refs:
@@ -667,7 +703,7 @@ def main():
         '/*\n'
         ' * 單字的重音：由 scripts/accent/lookup.py 產生，不要手動修改。\n'
         ' * 收 UniDic 和 Wiktionary 一致的、〜ます形照規則推出來的、複合詞採用 Wiktionary 有出處的、\n'
-        ' * 照構詞規律推論的，和 ja／en 兩個 Wiktionary 一致的；\n'
+        ' * 照構詞規律推論的、ja／en 兩個 Wiktionary 一致的，和查過辭典的（checked.csv）；\n'
         ' * 其他的列在 scripts/accent/accent-report.csv 等人工確認。\n'
         ' * key 是單字（Vocab 第一欄），值是重音核的位置：0 = 平板，n = 第 n 拍之後下降。\n'
         ' */\n'

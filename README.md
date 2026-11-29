@@ -95,15 +95,18 @@ src/
 
 ### 重音
 
-單字的重音在 [`src/data/accents.ts`](src/data/accents.ts)，是腳本產生的，不要手動改。它同時查 UniDic 和 Wiktionary，以下五種狀態會寫進網站：
+單字的重音在 [`src/data/accents.ts`](src/data/accents.ts)，是腳本產生的，不要手動改。它同時查 UniDic 和 Wiktionary，以下六種狀態會寫進網站：
 
 - **一致**：兩邊一樣；兩邊列的重音只有部分相同時，採用共同的那個
 - **規則**：〜ます形。單一動詞的〜ます、〜ません，重音核在倒數第 2 拍，〜ました 在倒數第 3 拍。名詞＋します：名詞是平板，核在「ま」；不是平板的話，核跟名詞一樣。規則推出來的跟 Wiktionary 不同時，改列「不一致」
 - **採用 Wiktionary**：複合詞 UniDic 沒有整個詞的重音，Wiktionary 有而且註明了出處，用它的第一個值
 - **規則推論**：看過報告之後照構詞規律直接決定的。這類決定都寫在 [`lookup.py`](scripts/accent/lookup.py) 的 `MANUAL`、`NOUN_HEAD`、`NO_MARK`、`EXTRA_NOTES`，重跑也會保留
-- **兩個 Wiktionary 一致**：上面都查不到的，再查 ja.wiktionary，跟 en.wiktionary 一樣才採用
+- **兩個 Wiktionary 一致**：上面都查不到的，再查 ja.wiktionary，跟 en.wiktionary 一樣才採用。ja 和 en 的編者常常互相參考，不算完全獨立，可信度比「一致」低
+- **人工確認**：有人查過辭典的，填在 [`scripts/accent/checked.csv`](scripts/accent/checked.csv)，優先於上面所有判斷
 
-「〜」開頭的詞尾、助詞和 `NO_MARK` 裡的詞標「不標」。其他狀態（不一致、缺資料、複合詞）列在 `scripts/accent/accent-report.csv` 給人工確認；確認完把結果加進 `MANUAL` 再重跑。CSV 的 acc_ref 欄是 Wiktionary 引用的辭典：DJR 是大辭林，NHK 是 NHK 日本語發音アクセント辭典，SMK 是新明解國語辭典（後面的數字是版次）。新增或改了單字之後重跑：
+「〜」開頭的詞尾、助詞和 `NO_MARK` 裡的詞標「不標」。其他狀態（不一致、缺資料、複合詞）列在 `scripts/accent/accent-report.csv`，不顯示在網站上。
+
+**查辭典補重音**：在 `checked.csv` 的「重音」欄填數字（0 = 平板，n = 第 n 拍之後下降），「出處」欄寫查的辭典，再重跑 `lookup.py`。用 Excel 編輯時，存檔要選「CSV UTF-8（逗號分隔）」。不要改 `accent-report.csv` 的「採用」欄，那是腳本產生的，重跑會蓋掉。CSV 的 acc_ref 欄是 Wiktionary 引用的辭典：DJR 是大辭林，NHK 是 NHK 日本語發音アクセント辭典，SMK 是新明解國語辭典（後面的數字是版次）。新增或改了單字之後重跑：
 
 ```bash
 pip install fugashi unidic-lite        # 第一次才需要
