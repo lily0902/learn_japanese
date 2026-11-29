@@ -13,6 +13,8 @@ import { EXAMS, getUnit, LESSONS, NUMBER_CARDS, numberKey, PREP, TOPICS, unitLab
 import { numberCards } from '../src/data/numberCards';
 import type { ContentUpdate, Unit } from '../src/data/types';
 import { today } from '../src/lib/date';
+import { ACCENTS } from '../src/data/accents';
+import { morae, pitchPattern } from '../src/lib/pitch';
 import { drawSounds, SOUND_SIZE, soundVariants } from '../src/quiz/soundDrill';
 import { judgeAnswer, kanaDiff, matchAnswer, matchDigits, meaningFromKanji, normalize, romaToKana, toShinjitai } from '../src/lib/kana';
 import {
@@ -377,6 +379,23 @@ for (const c of numberCards) {
   }
 }
 if (!numberCards[0].show.endsWith('日') || !numberCards[15].show.endsWith('歳')) err('數字卡', '順序應該是日期 → 年齡 → 其他');
+
+// ---- 重音 ----
+for (const [reading, accent, want, type] of [
+  ['はし', 1, 'HL', '頭高'], ['はし', 2, 'LH', '尾高'], ['せんせい', 3, 'LHHL', '中高'], ['ともだち', 0, 'LHHH', '平板'],
+  ['きょう', 1, 'HL', '頭高'], ['がっこう', 0, 'LHHH', '平板'],
+] as [string, number, string, string][]) {
+  const p = pitchPattern(reading, accent);
+  const got = p.high.map((h) => (h ? 'H' : 'L')).join('');
+  if (got !== want || p.type !== type) err('重音', `${reading}［${accent}］→ ${got} ${p.type}（應為 ${want} ${type}）`);
+}
+{
+  const vocab = new Set(UNITS.flatMap((u) => u.vocab.map((w) => w[0])));
+  for (const [jp, accent] of Object.entries(ACCENTS)) {
+    if (!vocab.has(jp)) err('重音', `accents.ts 的「${jp}」不在單字表裡（改過單字的話重跑 scripts/accent/lookup.py）`);
+    else if (accent > morae(kana(jp)).length) err('重音', `「${jp}」的重音 ${accent} 超過拍數`);
+  }
+}
 
 // ---- 每天的複習上限 ----
 {

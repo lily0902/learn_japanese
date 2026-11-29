@@ -92,3 +92,13 @@ src/
 改完跑一次 `npm run check:data`，它會抓出格式錯誤、沒有說明的錯誤選項、打字題答案無法用假名輸入等問題，也會把每份綜合測驗實際抽 200 次，確認題數和自動產生的單字題都正常。
 
 補充已上線的內容時，在 [`src/data/updates.ts`](src/data/updates.ts) 加一筆紀錄（改錯字不用），已經學完那個步驟的話，首頁就會提醒回去看。`npm run check:data` 發現內容數量變了會報錯，加完紀錄跑 `npm run check:data -- --accept` 更新數量表（`scripts/content-counts.json`）。
+
+### 重音
+
+單字的重音在 [`src/data/accents.ts`](src/data/accents.ts)，是腳本查出來的，不要手動改。它同時查 UniDic 和 Wiktionary，兩邊一致的才寫進網站，其他的列在 `scripts/accent/accent-report.csv` 給人工確認。新增或改了單字之後重跑：
+
+```bash
+pip install fugashi unidic-lite        # 第一次才需要
+npx tsx scripts/accent/export-words.ts
+python scripts/accent/lookup.py        # Wiktionary 每秒查一次，全部大約 10～15 分鐘；查過的有快取
+```

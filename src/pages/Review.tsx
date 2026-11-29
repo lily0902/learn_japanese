@@ -3,9 +3,11 @@ import { Link, useParams } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { Jp } from '../components/Jp';
 import { FalseFriend, Hanko, useKey } from '../components/Misc';
+import { WordPitch } from '../components/Pitch';
 import { RecordBar } from '../components/Recorder';
 import { SpeakButton } from '../components/SpeakButton';
 import { getUnit, NUMBER_CARDS, QUESTIONS, SENTENCES, unitLabel, WORDS } from '../data';
+import { ACCENTS } from '../data/accents';
 import { meaningFromKanji } from '../lib/kana';
 import { shuffle } from '../lib/random';
 import { useRecorder } from '../lib/recorder';
@@ -53,8 +55,10 @@ function faceOf(key: string, card: Card): Face | null {
     const meta = <span className="fc-meta">{w[2] ? `${w[2]}・` : ''}{unitLabel(unit)}</span>;
     // 「≠中文」的提醒只放卡背：放正面會洩漏答案
     const ff = w[3] && <FalseFriend text={w[3]} className="fc-ff" />;
+    // 重音放卡背：翻面時跟著念法一起看
+    const pitch = <WordPitch w={w} className="fc-acc" />;
     if (card.r >= REVERSE_AFTER) {
-      return { produce: true, say: w[0], useKana: true, front: <><span className="fc-zh big">{w[1]}</span>{meta}</>, back: <>{jp}{ff}</> };
+      return { produce: true, say: w[0], useKana: true, front: <><span className="fc-zh big">{w[1]}</span>{meta}</>, back: <>{jp}{pitch}{ff}</> };
     }
     // 看漢字就懂意思的字（電車、学校）：考意思等於送分，改考念法。正面只放漢字、不放振假名，念法放卡背
     if (!w[3] && meaningFromKanji(w[0], w[1])) {
@@ -65,10 +69,18 @@ function faceOf(key: string, card: Card): Face | null {
         say: w[0],
         useKana: true,
         front: <span className="fc-jp" lang="ja">{plain(w[0])}</span>,
-        back: <><span className="fc-reading" lang="ja">{kana(w[0])}</span><span className="fc-zh">{w[1]}</span>{meta}</>,
+        back: (
+          <>
+            {ACCENTS[w[0]] !== undefined
+              ? <WordPitch w={w} className="fc-reading" />
+              : <span className="fc-reading" lang="ja">{kana(w[0])}</span>}
+            <span className="fc-zh">{w[1]}</span>
+            {meta}
+          </>
+        ),
       };
     }
-    return { produce: false, say: w[0], useKana: true, front: jp, back: <><span className="fc-zh">{w[1]}</span>{ff}{meta}</> };
+    return { produce: false, say: w[0], useKana: true, front: jp, back: <><span className="fc-zh">{w[1]}</span>{pitch}{ff}{meta}</> };
   }
   const num = NUMBER_CARDS.get(key);
   if (num) {

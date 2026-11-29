@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Icon } from '../components/Icon';
 import { renderRich } from '../components/Jp';
 import { coverProps, cx, FalseFriend, VocabCoverToggles, wait } from '../components/Misc';
+import { WordPitch } from '../components/Pitch';
 import { SpeakButton } from '../components/SpeakButton';
 import { toast } from '../components/Toast';
 import type { Vocab } from '../data/types';
@@ -60,6 +61,7 @@ export function VocabCard({ w, active = false, fresh = false, extra }: {
     <li ref={ref} className={`vcard ${show ? 'show' : ''} ${active ? 'active' : ''} ${fresh ? 'fresh' : ''}`} onClick={toggle}>
       {/* 整張卡都能點；鍵盤則是 Tab 到被遮住的部分（卡片裡還有發音按鈕，不能把整張卡做成按鈕） */}
       <div className="v-jp" lang="ja" {...coverProps(readingHidden, show, toggle)}>{renderRich(w[0])}</div>
+      <WordPitch w={w} className="v-acc" />
       <div className="v-zh" {...coverProps(settings.hideZh && !readingHidden, show, toggle)}>{w[1]}</div>
       {(w[2] || note) && <div className="v-pos">{w[2]}{w[2] && note && '・'}{note}</div>}
       {/* 遮住中文時只留「≠中文」標籤當提醒，說明會洩漏意思，翻開才顯示 */}
