@@ -2,7 +2,7 @@ import { useDeferredValue, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { Jp } from '../components/Jp';
-import { CoverToggle, FalseFriend } from '../components/Misc';
+import { cx, FalseFriend, VocabCoverToggles } from '../components/Misc';
 import { SpeakButton } from '../components/SpeakButton';
 import { getUnit, taughtIn, TOPICS, unitLabel, UNITS } from '../data';
 import type { Topic, Unit, Vocab } from '../data/types';
@@ -77,7 +77,7 @@ function TopicPage({ topic }: { topic: Topic }) {
   const i = TOPICS.indexOf(topic);
   const prev = TOPICS[i - 1];
   const next = TOPICS[i + 1];
-  const gridClass = `vocab-grid ${settings.hideZh ? 'zh-cover' : ''}`;
+  const gridClass = cx('vocab-grid', settings.hideZh && 'zh-cover', settings.hideKana && 'kana-cover');
   const card = (w: Vocab) => {
     const u = taughtIn(w[0]);
     // いっかい 同時是 1 樓和 1 次，key 要連中文一起算
@@ -105,7 +105,7 @@ function TopicPage({ topic }: { topic: Topic }) {
           <Icon name={playing >= 0 ? 'stop' : 'play'} />
           {playing >= 0 ? '停止播放' : '全部播放'}
         </button>
-        <CoverToggle />
+        <VocabCoverToggles />
       </div>
       {topic.grouped ? (
         sectionsOf(topic.words).map((s) => (

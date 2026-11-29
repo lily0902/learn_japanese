@@ -52,6 +52,8 @@ export type Theme = 'auto' | 'light' | 'dark';
 export interface Settings {
   furi: boolean;
   hideZh: boolean;
+  /** 單字表：振假名先模糊，點卡片才顯示（自我測驗念法） */
+  hideKana: boolean;
   autoplay: boolean;
   /** 會話：對方的台詞先遮住，只聽聲音 */
   listen: boolean;

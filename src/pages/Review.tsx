@@ -5,7 +5,9 @@ import { Jp } from '../components/Jp';
 import { FalseFriend, Hanko, useKey } from '../components/Misc';
 import { SpeakButton } from '../components/SpeakButton';
 import { getUnit, NUMBER_CARDS, QUESTIONS, SENTENCES, unitLabel, WORDS } from '../data';
+import { meaningFromKanji } from '../lib/kana';
 import { shuffle } from '../lib/random';
+import { kana, plain } from '../lib/ruby';
 import { speak } from '../lib/speech';
 import { intervalLabel, nextInterval, newCard, type Card, type Grade } from '../lib/srs';
 import { gradeWord, markReviewDone } from '../state/actions';
@@ -37,7 +39,7 @@ type Deck = 'word' | 'sentence' | 'number';
 export const REVERSE_AFTER = 2;
 
 /** 一張卡的正面與背面；produce = 先開口說再翻面，mode 是這種卡的提示標籤 */
-interface Face { produce: boolean; mode?: string; front: ReactNode; back: ReactNode; say: string; useKana: boolean }
+interface Face { produce: boolean; mode?: string; tap?: string; front: ReactNode; back: ReactNode; say: string; useKana: boolean }
 
 function faceOf(key: string, card: Card): Face | null {
   const word = WORDS.get(key);
@@ -47,9 +49,22 @@ function faceOf(key: string, card: Card): Face | null {
     const meta = <span className="fc-meta">{w[2] ? `${w[2]}・` : ''}{unitLabel(unit)}</span>;
     // 「≠中文」的提醒只放卡背：放正面會洩漏答案
     const ff = w[3] && <FalseFriend text={w[3]} className="fc-ff" />;
-    return card.r >= REVERSE_AFTER
-      ? { produce: true, say: w[0], useKana: true, front: <><span className="fc-zh big">{w[1]}</span>{meta}</>, back: <>{jp}{ff}</> }
-      : { produce: false, say: w[0], useKana: true, front: jp, back: <><span className="fc-zh">{w[1]}</span>{ff}{meta}</> };
+    if (card.r >= REVERSE_AFTER) {
+      return { produce: true, say: w[0], useKana: true, front: <><span className="fc-zh big">{w[1]}</span>{meta}</>, back: <>{jp}{ff}</> };
+    }
+    // 看漢字就懂意思的字（電車、学校）：考意思等於送分，改考念法。正面只放漢字、不放振假名，念法放卡背
+    if (!w[3] && meaningFromKanji(w[0], w[1])) {
+      return {
+        produce: true,
+        mode: '看漢字說念法',
+        tap: '先念出來，再點卡片或按空白鍵翻面',
+        say: w[0],
+        useKana: true,
+        front: <span className="fc-jp" lang="ja">{plain(w[0])}</span>,
+        back: <><span className="fc-reading" lang="ja">{kana(w[0])}</span><span className="fc-zh">{w[1]}</span>{meta}</>,
+      };
+    }
+    return { produce: false, say: w[0], useKana: true, front: jp, back: <><span className="fc-zh">{w[1]}</span>{ff}{meta}</> };
   }
   const num = NUMBER_CARDS.get(key);
   if (num) {
@@ -219,7 +234,7 @@ function Flashcards({ deck, free = false }: { deck: Deck; free?: boolean }) {
             <span className={face.produce ? 'fc-back answer' : 'fc-back'}>{face.back}</span>
           ) : (
             <span className="fc-tap">
-              {face.produce ? '先用日文說出來，再點卡片或按空白鍵翻面' : '想一想意思，再點卡片或按空白鍵翻面'}
+              {face.tap ?? (face.produce ? '先用日文說出來，再點卡片或按空白鍵翻面' : '想一想意思，再點卡片或按空白鍵翻面')}
             </span>
           )}
         </button>
@@ -288,7 +303,7 @@ function Overview() {
         <section className="card">
           <h2><Icon name="layers" />單字卡</h2>
           <p className="big-num">{due}<small>張到期</small></p>
-          <p className="card-sub">已學過 {learned} 個單字。記得兩次以上的單字，會改成看中文想日文。</p>
+          <p className="card-sub">已學過 {learned} 個單字。看漢字就懂意思的字（像「電車」）會改問怎麼念；記得兩次以上的，會改成看中文想日文。</p>
           {!learned && <p className="card-sub">完成任何一課的「單字」步驟後，單字就會加入這裡。</p>}
           <div className="btn-row">
             {due > 0 && <Link className={btn('cards')} to="/review/cards">開始複習</Link>}

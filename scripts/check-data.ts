@@ -13,7 +13,7 @@ import { EXAMS, getUnit, LESSONS, NUMBER_CARDS, numberKey, PREP, TOPICS, unitLab
 import { numberCards } from '../src/data/numberCards';
 import type { ContentUpdate, Unit } from '../src/data/types';
 import { today } from '../src/lib/date';
-import { judgeAnswer, kanaDiff, matchAnswer, matchDigits, normalize, romaToKana, toShinjitai } from '../src/lib/kana';
+import { judgeAnswer, kanaDiff, matchAnswer, matchDigits, meaningFromKanji, normalize, romaToKana, toShinjitai } from '../src/lib/kana';
 import {
   AGE, FLOOR, HOUR_SPAN, MINUTE, MONTH_SPAN, PEOPLE, PLATFORM, readCounted, readDate, readNumber, readTime, readTsu, ROOM,
   STICK, TIMES, WEEK_SPAN, YEAR, YEN,
@@ -251,6 +251,12 @@ for (const [input, answer, tag] of [
   if (tag && !got.tags.some((t) => t.includes(tag))) err('逐字對照', `${input}／${answer} 應該標出${tag}（得到 ${got.tags.join('、') || '無'}）`);
 }
 if (kanaDiff('コーヒー', 'こーひー').distance !== 0) err('逐字對照', '片假名和平假名應該算同一個字');
+for (const [jp, zh, want] of [
+  ['電車[でんしゃ]', '電車', true], ['学校[がっこう]', '學校', true], ['来[き]ます', '來', true],
+  ['冷蔵庫[れいぞうこ]', '冰箱', false], ['安[やす]い', '便宜', false], ['ありがとう', '謝謝', false],
+] as [string, string, boolean][]) {
+  if (meaningFromKanji(jp, zh) !== want) err('單字卡考念法', `${jp}＝${zh} 應該${want ? '' : '不'}算看漢字就懂`);
+}
 
 // ---- 數字讀音 ----
 const readingCases: [string, string[], string][] = [

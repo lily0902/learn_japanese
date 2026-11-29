@@ -4,6 +4,7 @@ import type { AppState, DayLog, ExamProgress, Settings, UnitProgress, WrongEntry
 export const defaultSettings = (): Settings => ({
   furi: true,
   hideZh: false,
+  hideKana: false,
   autoplay: true,
   listen: false,
   speak: false,

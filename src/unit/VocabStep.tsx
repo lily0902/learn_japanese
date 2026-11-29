@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Icon } from '../components/Icon';
-import { Jp } from '../components/Jp';
-import { CoverToggle, coverProps, FalseFriend, wait } from '../components/Misc';
+import { renderRich } from '../components/Jp';
+import { coverProps, cx, FalseFriend, VocabCoverToggles, wait } from '../components/Misc';
 import { SpeakButton } from '../components/SpeakButton';
 import { toast } from '../components/Toast';
 import type { Vocab } from '../data/types';
+import { kana, plain } from '../lib/ruby';
 import { speak, speechSupported, stopSpeaking } from '../lib/speech';
 import type { StepProps } from '../pages/UnitPage';
 import { addUnitCards } from '../state/actions';
@@ -45,6 +46,8 @@ export function VocabCard({ w, active = false, fresh = false, extra }: {
   const toggle = () => setShow((v) => !v);
   const ref = useRef<HTMLLIElement>(null);
   const note = fresh ? <span className="new-tag">更新</span> : extra;
+  // 讀音看不到（開了遮住讀音，或整站關了振假名）：點卡片會顯示讀音，鍵盤停在日文上；只遮中文時停在中文上。一張卡只留一個 Tab 停留點
+  const readingHidden = kana(w[0]) !== plain(w[0]) && (settings.hideKana || !settings.furi);
 
   // 全部播放時，畫面跟著念到的字走
   useEffect(() => {
@@ -55,9 +58,9 @@ export function VocabCard({ w, active = false, fresh = false, extra }: {
 
   return (
     <li ref={ref} className={`vcard ${show ? 'show' : ''} ${active ? 'active' : ''} ${fresh ? 'fresh' : ''}`} onClick={toggle}>
-      <Jp className="v-jp" text={w[0]} as="div" />
-      {/* 整張卡都能點；鍵盤則是 Tab 到中文本身（卡片裡還有發音按鈕，不能把整張卡做成按鈕） */}
-      <div className="v-zh" {...coverProps(settings.hideZh, show, toggle)}>{w[1]}</div>
+      {/* 整張卡都能點；鍵盤則是 Tab 到被遮住的部分（卡片裡還有發音按鈕，不能把整張卡做成按鈕） */}
+      <div className="v-jp" lang="ja" {...coverProps(readingHidden, show, toggle)}>{renderRich(w[0])}</div>
+      <div className="v-zh" {...coverProps(settings.hideZh && !readingHidden, show, toggle)}>{w[1]}</div>
       {(w[2] || note) && <div className="v-pos">{w[2]}{w[2] && note && '・'}{note}</div>}
       {/* 遮住中文時只留「≠中文」標籤當提醒，說明會洩漏意思，翻開才顯示 */}
       {w[3] && <FalseFriend text={w[3]} className="v-ff" />}
@@ -83,12 +86,12 @@ export function VocabStep({ unit, done, complete, next, fresh }: StepProps) {
     <>
       <div className="sec-head">
         <h2><span className="sec-no">1</span>單字</h2>
-        <CoverToggle />
+        <VocabCoverToggles />
       </div>
       <p className="hint">
-        點 <Icon name="volume" className="ic-sm" /> 聽發音。開啟「遮住中文」可以自我測驗，點卡片就會顯示答案。
+        點 <Icon name="volume" className="ic-sm" /> 聽發音。開啟「遮住讀音」或「遮住中文」可以自我測驗，點卡片就會顯示答案。
       </p>
-      <ul className={`vocab-grid ${settings.hideZh ? 'zh-cover' : ''}`}>
+      <ul className={cx('vocab-grid', settings.hideZh && 'zh-cover', settings.hideKana && 'kana-cover')}>
         {unit.vocab.map((w, i) => <VocabCard key={w[0]} w={w} active={playing === i} fresh={fresh.includes(w[0])} />)}
       </ul>
       <div className="step-foot">

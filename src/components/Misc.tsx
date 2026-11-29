@@ -61,18 +61,35 @@ export function FalseFriend({ text, className }: { text: string; className: stri
   );
 }
 
-export function CoverToggle() {
+const COVERS = {
+  zh: { key: 'hideZh', label: '遮住中文' },
+  kana: { key: 'hideKana', label: '遮住讀音' },
+} as const;
+
+/** 自我測驗的開關：遮住中文（例句、會話也適用）或遮住讀音（只有單字表） */
+export function CoverToggle({ what = 'zh' }: { what?: keyof typeof COVERS }) {
   const { settings } = useAppState();
+  const { key, label } = COVERS[what];
   return (
     <button
       type="button"
       className="toggle-btn"
-      aria-pressed={settings.hideZh}
-      onClick={() => setSetting('hideZh', !settings.hideZh)}
+      aria-pressed={settings[key]}
+      onClick={() => setSetting(key, !settings[key])}
     >
       <Icon name="eye" className="ic-sm" />
-      遮住中文
+      {label}
     </button>
+  );
+}
+
+/** 單字表的兩個遮住開關 */
+export function VocabCoverToggles() {
+  return (
+    <div className="cover-tools">
+      <CoverToggle what="kana" />
+      <CoverToggle />
+    </div>
   );
 }
 

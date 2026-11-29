@@ -459,6 +459,17 @@ main:focus, main:focus-visible { outline: none; }
 .fc-ff { margin: 4px auto 0; max-width: 26em; font-size: 14px; text-wrap: balance; }
 /* 遮住中文時，說明會洩漏意思：只留標籤當提醒，翻開卡片才顯示 */
 .zh-cover .vcard:not(.show) .v-ff .ff-text { display: none; }
+
+/* 遮住讀音：振假名模糊，點卡片才顯示（跟遮住中文同一套做法，不用 filter，focus 外框才不會糊掉） */
+.kana-cover .vcard { cursor: pointer; }
+.kana-cover .vcard:not(.show) .v-jp rt {
+  color: transparent; text-shadow: 0 0 4px var(--ink-2); user-select: none;
+  transition: color var(--dur), text-shadow var(--dur);
+}
+/* 整站關了振假名：點單字卡會暫時顯示這個字的讀音 */
+body.no-furi .vcard { cursor: pointer; }
+body.no-furi .vcard.show .v-jp rt { visibility: visible; }
+.cover-tools { display: flex; flex-wrap: wrap; gap: 8px; }
 /* 遮住中文：字變透明、只留模糊的陰影。不用 filter: blur，不然鍵盤的 focus 外框也會一起糊掉 */
 .zh-cover .v-zh, .zh-cover .ex-zh, .zh-cover .bubble .b-zh {
   color: transparent; text-shadow: 0 0 7px var(--ink-2); user-select: none; cursor: pointer;
@@ -730,6 +741,8 @@ main:focus, main:focus-visible { outline: none; }
 }
 .fc-sentence { font-size: clamp(22px, 5vw, 28px); line-height: 2.1; overflow-wrap: anywhere; }
 .fc-back.answer { align-self: stretch; padding-top: 14px; border-top: 1px dashed var(--line-strong); }
+/* 翻面之後一律看得到讀音，關了振假名也一樣：對答案要對到念法 */
+body.no-furi .fc.flipped :is(.fc-jp, .fc-sentence) rt { visibility: visible; }
 /* 數字卡：正面的數字最大，卡背的念法次之，對照表收在下面 */
 .fc-num { font-family: var(--font-ja); font-size: clamp(44px, 12vw, 64px); font-weight: 600; line-height: 1.3; font-variant-numeric: tabular-nums; }
 .fc-hint { font-size: 15px; color: var(--ink-2); }

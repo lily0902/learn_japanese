@@ -195,6 +195,9 @@ export default function Settings() {
         <Row title="預設遮住中文" desc="單字、例句和會話的中文先模糊，點一下才顯示。">
           <Switch label="預設遮住中文" checked={settings.hideZh} onChange={(v) => setSetting('hideZh', v)} />
         </Row>
+        <Row title="預設遮住讀音" desc="單字表的振假名先模糊，點卡片才顯示，練習看漢字念出來。">
+          <Switch label="預設遮住讀音" checked={settings.hideKana} onChange={(v) => setSetting('hideKana', v)} />
+        </Row>
         <Row title="外觀">
           <select
             className="select"

@@ -119,6 +119,17 @@ const HAS_KANJI = new RegExp(KANJI_CLASS);
 export const hasKanji = (s: string) => HAS_KANJI.test(s);
 
 /**
+ * 看漢字就猜得到中文意思的單字（電車＝電車、学校＝學校、来ます＝來）：每個漢字都出現在中文解釋裡。
+ * 對中文母語者，這種字考意思等於送分，單字卡改考念法。jp 是有振假名標記的日文，zh 是中文解釋。
+ */
+export function meaningFromKanji(jp: string, zh: string): boolean {
+  const kanji = [...plain(jp)].filter((c) => HAS_KANJI.test(c));
+  if (!kanji.length) return false;
+  const meaning = toShinjitai(zh.replace(/（[^）]*）/g, ''));
+  return kanji.every((c) => meaning.includes(c));
+}
+
+/**
  * 判斷打字題的答案：
  * - ok：假名對了；答案本身沒標讀音的（只能寫漢字），寫漢字也算對
  * - kanji：用漢字作答，字對了，但答案有標讀音，這題要考念法，請他改打假名（不算對也不算錯）
