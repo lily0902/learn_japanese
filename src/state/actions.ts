@@ -100,6 +100,16 @@ export function gradeWord(key: string, g: Grade): Card {
   return next;
 }
 
+/**
+ * 復原單字卡評分：卡片回到評分前的排程。時間戳記用現在，
+ * 同步合併時才不會被評分後的版本（時間比較新）蓋回去
+ */
+export function restoreCard(key: string, prev: Card) {
+  update((s) => {
+    s.srs[key] = { ...prev, t: Date.now() };
+  });
+}
+
 export function recordAnswer(questionId: string, ok: boolean) {
   update((s) => {
     const prev = s.wrong[questionId];

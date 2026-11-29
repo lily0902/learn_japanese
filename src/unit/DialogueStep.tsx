@@ -2,9 +2,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '../components/Icon';
 import { Jp } from '../components/Jp';
 import { CoverToggle, cx, useKey, wait, Zh } from '../components/Misc';
+import { RecordBar } from '../components/Recorder';
 import { SpeakButton } from '../components/SpeakButton';
 import type { Choice, Line } from '../data/types';
 import { shuffle } from '../lib/random';
+import { useRecorder } from '../lib/recorder';
 import { speak, speechSupported } from '../lib/speech';
 import type { StepProps } from '../pages/UnitPage';
 import { setSetting } from '../state/actions';
@@ -46,7 +48,10 @@ export function DialogueStep({ unit, done, complete, next }: StepProps) {
   /** 自己說：這一輪說得出來幾句／共幾句 */
   const [said, setSaid] = useState({ ok: 0, total: 0 });
   const endRef = useRef<HTMLDivElement>(null);
+  const actRef = useRef<HTMLDivElement>(null);
   const alive = useRef(true);
+  /** 自己說：錄下自己說的這句，看完答案跟範例對照；換下一句就清掉 */
+  const rec = useRecorder();
 
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
 
@@ -82,9 +87,16 @@ export function DialogueStep({ unit, done, complete, next }: StepProps) {
     return () => { cancelled = true; setTyping(false); };
   }, [phase, idx, run]);
 
-  useEffect(() => { endRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, [shown.length, phase]);
+  // 新的台詞跟到畫面上；輪到你時改成捲到選項（或自己說的提示），不然選項常常在畫面下方看不到
+  useEffect(() => {
+    const target = phase === 'choice' || phase === 'grade' ? actRef.current : endRef.current;
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    target?.scrollIntoView({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' });
+  }, [shown.length, phase]);
 
   const line = d.lines[idx];
+
+  useEffect(() => { rec.reset(); }, [idx, run]);
 
   // 停在「你的固定台詞」時關掉「自己說」：這句沒有選項，直接照原本的方式唸出來
   useEffect(() => {
@@ -110,6 +122,7 @@ export function DialogueStep({ unit, done, complete, next }: StepProps) {
 
   const reveal = () => {
     if (!turn || phase !== 'choice') return;
+    rec.stop();
     setPhase('grade');
     setShown((sh) => [...sh, { sp: d.you, jp: turn.jp, zh: turn.zh }]);
     void say(turn.jp, true);
@@ -230,7 +243,7 @@ export function DialogueStep({ unit, done, complete, next }: StepProps) {
         <div ref={endRef} />
       </div>
 
-      <div className="chat-act">
+      <div className="chat-act" ref={actRef}>
         {choices && (
           <>
             <p className="prompt"><Icon name="chat" />輪到你了！選出最自然的回應：</p>
@@ -269,12 +282,14 @@ export function DialogueStep({ unit, done, complete, next }: StepProps) {
                 <Icon name="eye" />看答案
               </button>
             </div>
+            <RecordBar rec={rec} />
           </div>
         )}
         {turn && phase === 'grade' && (
           <div className="say">
             <p className="prompt"><Icon name="volume" />跟著唸一次，再評評看：</p>
             <p className="say-tip">意思對、說得出口就算，不用跟答案一字不差。</p>
+            <RecordBar rec={rec} model={turn.jp} />
             <div className="grades two">
               <button type="button" className="grade g0" onClick={() => grade(false)}>卡住了<small>1</small></button>
               <button type="button" className="grade g3" onClick={() => grade(true)}>說得出來<small>2</small></button>

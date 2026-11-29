@@ -1,16 +1,18 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { Jp } from '../components/Jp';
 import { FalseFriend, Hanko, useKey } from '../components/Misc';
+import { RecordBar } from '../components/Recorder';
 import { SpeakButton } from '../components/SpeakButton';
 import { getUnit, NUMBER_CARDS, QUESTIONS, SENTENCES, unitLabel, WORDS } from '../data';
 import { meaningFromKanji } from '../lib/kana';
 import { shuffle } from '../lib/random';
+import { useRecorder } from '../lib/recorder';
 import { kana, plain } from '../lib/ruby';
 import { speak } from '../lib/speech';
 import { intervalLabel, nextInterval, newCard, type Card, type Grade } from '../lib/srs';
-import { gradeWord, markReviewDone } from '../state/actions';
+import { gradeWord, markReviewDone, restoreCard } from '../state/actions';
 import {
   DAILY_CAP, deckLoad, learnedCount, numberContrasts, numberCount, sentenceCount, todayKeys, wrongIds,
 } from '../state/selectors';
@@ -157,20 +159,28 @@ function Flashcards({ deck, free = false }: { deck: Deck; free?: boolean }) {
   const [doneN, setDoneN] = useState(0);
   const [flipped, setFlipped] = useState(false);
   const [finished, setFinished] = useState(false);
+  /** 評分前的樣子，按錯可以復原（最多記 20 步） */
+  const [history, setHistory] = useState<{ key: string; prev?: Card; queue: string[]; doneN: number }[]>([]);
 
   const key = queue[0];
   const card = key ? (getState().srs[key] ?? newCard()) : newCard();
   const face = key ? faceOf(key, card) : null;
   const copy = DECK_COPY[deck];
+  /** 要說出來的卡：先錄下自己說的，翻面後跟範例對照；換下一張就清掉 */
+  const rec = useRecorder();
+  useEffect(() => { rec.reset(); }, [key]);
 
   const flip = () => {
     if (flipped || !face) return;
+    rec.stop();
     setFlipped(true);
     void speak(face.say, face.useKana);
   };
 
   const grade = (g: Grade) => {
     if (!flipped || !key) return;
+    const prev = getState().srs[key];
+    setHistory((h) => [...h.slice(-19), { key, prev, queue, doneN }]);
     if (!free) gradeWord(key, g);
     const rest = queue.slice(1);
     const nextQueue = g === 0 ? [...rest, key] : rest;
@@ -183,8 +193,21 @@ function Flashcards({ deck, free = false }: { deck: Deck; free?: boolean }) {
     }
   };
 
+  // 按錯評分：卡片回到評分前的排程，回到這張的背面重新評
+  const undo = () => {
+    const last = history[history.length - 1];
+    if (!last) return;
+    if (!free && last.prev) restoreCard(last.key, last.prev);
+    setHistory((h) => h.slice(0, -1));
+    setQueue(last.queue);
+    setDoneN(last.doneN);
+    setFlipped(true);
+    setFinished(false);
+  };
+
   useKey((e) => {
     if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); flip(); return; }
+    if (e.key === 'z' || e.key === 'Backspace') { e.preventDefault(); undo(); return; }
     const n = Number(e.key);
     if (!flipped) return;
     if (free && (n === 1 || n === 2)) grade(n === 1 ? 0 : 2);
@@ -215,6 +238,9 @@ function Flashcards({ deck, free = false }: { deck: Deck; free?: boolean }) {
           <p className="score">{doneN}<small> 張</small></p>
           <p>{free ? '隨機練習完成！' : copy.finished}</p>
           <div className="btn-row">
+            {history.length > 0 && (
+              <button type="button" className="btn ghost" onClick={undo}><Icon name="rotate" />復原最後一張</button>
+            )}
             <Link className="btn" to="/review">回到複習</Link>
             <Link className="btn primary" to="/">回到今日任務</Link>
           </div>
@@ -234,6 +260,11 @@ function Flashcards({ deck, free = false }: { deck: Deck; free?: boolean }) {
           <div className="bar" role="progressbar" aria-label="複習進度" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress)}>
             <span style={{ width: `${progress}%` }} />
           </div>
+          {history.length > 0 && (
+            <button type="button" className="link-btn fc-undo" onClick={undo} title="快捷鍵：Z">
+              <Icon name="rotate" className="ic-sm" />復原上一張
+            </button>
+          )}
         </div>
         <button type="button" className={`fc ${flipped ? 'flipped' : ''}`} onClick={flip} aria-label={flipped ? '卡片背面' : '翻面看答案'}>
           {face.produce && <span className="fc-mode"><Icon name="mic" className="ic-sm" />{face.mode ?? '看中文說日文'}</span>}
@@ -252,6 +283,7 @@ function Flashcards({ deck, free = false }: { deck: Deck; free?: boolean }) {
             <SpeakButton text={face.say} useKana={face.useKana} />
           </div>
         )}
+        {face.produce && <RecordBar rec={rec} />}
         {flipped && (
           free ? (
             <div className="grades two">

@@ -5,6 +5,7 @@ import { getUnit, unitLabel } from '../data';
 import type { QuestionWithId } from '../data/types';
 import { recordAnswer } from '../state/actions';
 import { ChoiceQuestion, InputQuestion, ListenQuestion, OrderQuestion, SoundQuestion } from './questions';
+import { clearQuiz, loadQuiz, resumable, saveQuiz } from './session';
 
 interface QuizProps {
   questions: QuestionWithId[];
@@ -18,6 +19,8 @@ interface QuizProps {
   showUnit?: boolean;
   /** 自訂題目右上角的標籤（回傳 null 就不顯示），優先於 showUnit */
   tag?: (q: QuestionWithId) => ReactNode;
+  /** 做到一半離開也記得進度：存檔名稱（課的練習用）。題目要跟存檔一樣才會接著做 */
+  saveKey?: string;
 }
 
 function resultCopy(score: number, total: number) {
@@ -30,11 +33,17 @@ function resultCopy(score: number, total: number) {
 
 const recordWrong = (q: QuestionWithId, ok: boolean) => recordAnswer(q.id, ok);
 
-export function Quiz({ questions, onFinish, footer, showUnit, tag, record = recordWrong }: QuizProps) {
+export function Quiz({ questions, onFinish, footer, showUnit, tag, saveKey, record = recordWrong }: QuizProps) {
+  const [saved] = useState(() => {
+    const v = saveKey ? loadQuiz(saveKey) : null;
+    return resumable(v, questions) ? v : null;
+  });
   const [round, setRound] = useState({ list: questions, n: 0, retry: false });
-  const [idx, setIdx] = useState(0);
-  const [score, setScore] = useState(0);
-  const [wrongs, setWrongs] = useState<QuestionWithId[]>([]);
+  const [idx, setIdx] = useState(saved?.idx ?? 0);
+  const [score, setScore] = useState(saved?.score ?? 0);
+  const [wrongs, setWrongs] = useState<QuestionWithId[]>(() => questions.filter((q) => saved?.wrong.includes(q.id)));
+  /** 這次是接著上次的進度：第一題上面提示一下，可以選擇從頭開始 */
+  const [resumed, setResumed] = useState(!!saved);
   const [answered, setAnswered] = useState(false);
   const [finished, setFinished] = useState(false);
 
@@ -42,6 +51,8 @@ export function Quiz({ questions, onFinish, footer, showUnit, tag, record = reco
   const q = list[idx];
 
   const start = (next: QuestionWithId[], retry: boolean) => {
+    if (saveKey) clearQuiz(saveKey);
+    setResumed(false);
     setRound((r) => ({ list: next, n: r.n + 1, retry }));
     setIdx(0); setScore(0); setWrongs([]); setAnswered(false); setFinished(false);
   };
@@ -54,10 +65,16 @@ export function Quiz({ questions, onFinish, footer, showUnit, tag, record = reco
   };
 
   const goNext = () => {
+    setResumed(false);
     if (idx + 1 < list.length) {
       setIdx(idx + 1);
       setAnswered(false);
+      // 「只練錯的」那一輪不存：成績已經算過了
+      if (saveKey && !round.retry) {
+        saveQuiz(saveKey, { ids: list.map((x) => x.id), idx: idx + 1, score, wrong: wrongs.map((x) => x.id) });
+      }
     } else {
+      if (saveKey) clearQuiz(saveKey);
       if (!round.retry) onFinish?.(score, list.length, wrongs);
       setFinished(true);
     }
@@ -102,6 +119,12 @@ export function Quiz({ questions, onFinish, footer, showUnit, tag, record = reco
 
   return (
     <div className="quiz">
+      {resumed && (
+        <p className="quiz-resume">
+          接著上次的進度，從第 {idx + 1} 題開始（前面答對 {score} 題）。
+          <button type="button" className="link-btn" onClick={() => start(questions, false)}>從頭開始</button>
+        </p>
+      )}
       <div className="quiz-top">
         <span className="count">第 {idx + 1} / {list.length} 題</span>
         <div className="bar" role="progressbar" aria-label="作答進度" aria-valuemin={0} aria-valuemax={list.length} aria-valuenow={idx + (answered ? 1 : 0)}>
