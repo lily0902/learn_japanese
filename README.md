@@ -95,7 +95,12 @@ src/
 
 ### 重音
 
-單字的重音在 [`src/data/accents.ts`](src/data/accents.ts)，是腳本查出來的，不要手動改。它同時查 UniDic 和 Wiktionary，兩邊一致的才寫進網站，其他的列在 `scripts/accent/accent-report.csv` 給人工確認。新增或改了單字之後重跑：
+單字的重音在 [`src/data/accents.ts`](src/data/accents.ts)，是腳本查出來的，不要手動改。它同時查 UniDic 和 Wiktionary，只有兩種狀態會寫進網站：
+
+- **一致**：兩邊一樣；兩邊列的重音只有部分相同時，採用共同的那個
+- **規則**：〜ます形。單一動詞的〜ます、〜ません，重音核在倒數第 2 拍，〜ました 在倒數第 3 拍。名詞＋します：名詞是平板，核在「ま」；不是平板的話，核跟名詞一樣。規則推出來的跟 Wiktionary 不同時，改列「不一致」
+
+「〜」開頭的詞尾和助詞標「不標」。其他狀態（不一致、缺資料、複合詞）列在 `scripts/accent/accent-report.csv` 給人工確認。CSV 的 acc_ref 欄是 Wiktionary 引用的辭典：DJR 是大辭林，NHK 是 NHK 日本語發音アクセント辭典，SMK 是新明解國語辭典（後面的數字是版次）。新增或改了單字之後重跑：
 
 ```bash
 pip install fugashi unidic-lite        # 第一次才需要

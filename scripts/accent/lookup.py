@@ -1,5 +1,5 @@
 """
-替課程單字查重音：UniDic（fugashi）和 Wiktionary 兩個來源都查，一致的才寫進網站。
+替課程單字查重音：UniDic（fugashi）和 Wiktionary 兩個來源都查，再加上〜ます形的固定規則。
 
 用法（在專案根目錄）：
   pip install fugashi unidic-lite
@@ -8,10 +8,19 @@
 
 輸出：
   scripts/accent/accent-report.csv  全部單字的查詢結果，給人工確認（Excel 可直接開）
-  src/data/accents.ts               只收「一致」的重音，網站用
+  src/data/accents.ts               狀態是「一致」和「規則」的重音，網站用
 Wiktionary 的回應快取在 scripts/accent/.cache.json，重跑不會重新下載。
 
 重音的寫法：數字是重音核的位置，0 = 平板（沒有下降），n = 第 n 拍之後下降。
+拍數：ゃゅょぁぃぅぇぉ 這些小字不算一拍；っ、ん、ー 各算一拍。
+
+狀態：
+  一致            UniDic 和 Wiktionary 一樣；兩邊列的重音只有部分相同時，採用共同的那個
+  規則            〜ます／〜ません／〜ました，重音核照規則算（見 masu_rule）
+  不一致          兩邊沒有共同的重音，或規則算出來的跟 Wiktionary 不同 → 人工確認
+  缺資料          有一邊查不到 → 人工確認
+  複合詞，需確認  UniDic 切成好幾個詞，又不是規則能處理的 → 人工確認
+  不標            「〜」開頭的詞尾和助詞：單獨標重音沒有意義
 """
 
 import csv
@@ -19,6 +28,7 @@ import json
 import re
 import sys
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -36,7 +46,15 @@ API = 'https://en.wiktionary.org/w/api.php'
 USER_AGENT = 'learn-japanese-accent-lookup/1.0 (personal Japanese study site; one-off batch at 1 request per second)'
 DELAY = 1.0
 
-OK, DIFF, MISSING, COMPOUND = '一致', '不一致', '缺資料', '複合詞，需確認'
+OK, RULE, DIFF, MISSING, COMPOUND, SKIP = '一致', '規則', '不一致', '缺資料', '複合詞，需確認', '不標'
+STATUSES = (OK, RULE, DIFF, MISSING, COMPOUND, SKIP)
+ON_SITE = (OK, RULE)
+
+KANA_ONLY = re.compile(r'[ぁ-ゖァ-ヶー]+')
+SMALL = 'ゃゅょぁぃぅぇぉゎャュョァィゥェォヮ'
+
+# Wiktionary 把這兩個的讀音寫成實際的發音
+READING_ALIASES = {'こんにちは': 'こんにちわ', 'こんばんは': 'こんばんわ'}
 
 
 def hira(s: str) -> str:
@@ -54,30 +72,49 @@ def accents_of(value: str) -> list[int]:
     return [int(x) for x in re.findall(r'\d+', value or '')]
 
 
+def mora_count(reading: str) -> int:
+    return sum(1 for c in reading if c not in SMALL)
+
+
+def joined(values) -> str:
+    return ','.join(map(str, values))
+
+
 # ---------- UniDic ----------
 tagger = Tagger()
 
 
-def unidic(word: str, reading: str):
-    """回傳 (重音列表, 欄位顯示文字, 是否切成多個詞, 備註)"""
-    toks = list(tagger(word))
-    if len(toks) != 1:
-        shown = ' + '.join(f'{t.surface}:{getattr(t.feature, "aType", None) or "*"}' for t in toks)
-        return [], shown, True, ''
-    t = toks[0]
-    kana = getattr(t.feature, 'kana', None) or ''
-    a_type = getattr(t.feature, 'aType', None) or ''
-    if hira(kana) != reading:
-        return [], '', False, f'UniDic 讀成「{hira(kana)}」'
-    acc = accents_of(a_type)
-    return acc, ','.join(map(str, acc)), False, ''
+def feat(node, name: str) -> str:
+    value = getattr(node.feature, name, None)
+    return '' if value in (None, '*') else value
+
+
+def kana_of(nodes) -> str:
+    return hira(''.join(feat(n, 'kana') or n.surface for n in nodes))
+
+
+def unidic_nodes(word: str, reading: str):
+    """
+    在切法的候選裡挑讀音跟我們一樣、最可能的那個（「私」第一個候選是 わたくし，第二個才是 わたし）。
+    都不一樣就回傳第一個，第二個值是 False
+    """
+    paths = tagger.nbestToNodeList(word, 30)
+    for nodes in paths:
+        if kana_of(nodes) == reading:
+            return nodes, True
+    return paths[0], False
+
+
+def shown(nodes) -> str:
+    """CSV 的「UniDic 重音」欄：切成好幾個詞時把每段都列出來"""
+    if len(nodes) == 1:
+        return joined(accents_of(feat(nodes[0], 'aType')))
+    return ' + '.join(f'{n.surface}:{feat(n, "aType") or "*"}' for n in nodes)
 
 
 # ---------- Wiktionary ----------
 cache: dict[str, str | None] = json.loads(CACHE.read_text(encoding='utf-8')) if CACHE.exists() else {}
 last_request = 0.0
-
-
 FAILED = object()
 
 
@@ -177,13 +214,6 @@ def template_params(body: str) -> tuple[list[str], dict[str, str]]:
     return positional, named
 
 
-SMALL = 'ゃゅょぁぃぅぇぉゎャュョァィゥェォヮ'
-
-
-def mora_count(reading: str) -> int:
-    return sum(1 for c in reading if c not in SMALL)
-
-
 def wiki_accents(value: str, reading: str) -> list[int]:
     """
     acc= 可以寫數字，也可以寫代號：h 平板（0）、a 頭高（1）、o 尾高（拍數）。
@@ -202,53 +232,264 @@ def wiki_accents(value: str, reading: str) -> list[int]:
     return out
 
 
-def pron_accents(section: str, word: str, reading: str, found: list[int], readings_seen: list[str]):
-    for body in templates(section, 'ja-pron'):
-        positional, named = template_params(body)
-        if not positional and re.fullmatch(r'[ぁ-ゖァ-ヶー]+', word):
-            positional = [word]  # 假名的頁面可以不寫讀音
-        for i, r in enumerate(positional, 1):
-            readings_seen.append(clean_reading(r))
-            if clean_reading(r) != reading:
-                continue
-            # 第 i 個讀音的重音寫在 acc{i}（第 1 個也可以寫 acc）
-            values = [named.get(f'acc{i}') or (named.get('acc', '') if i == 1 else '')]
-            if i == 1:
-                # 只有一個讀音卻寫了 acc2、acc3：是同一個讀音的其他重音（難しい：acc1=0、acc2=4）
-                values += [v for k, v in named.items() if re.fullmatch(r'acc\d+', k) and int(k[3:]) > len(positional)]
-            for value in values:
-                for a in wiki_accents(value, reading):
-                    if a not in found:
-                        found.append(a)
+def clean_refs(value: str) -> list[str]:
+    """
+    acc_ref 的出處：通常是 DJR,NHK 這種代號；有時是 <ref>{{R:辭典名|…}}</ref>，取出辭典名。
+    <ref name="…"/> 只是重複引用前面的，拿掉
+    """
+    value = re.sub(r'<!--.*?-->', '', value, flags=re.S)
+
+    def ref_name(m):
+        r = re.search(r'\{\{R:([^|}]+)', m.group(1))
+        return r.group(1).removeprefix('ja:') if r else ''
+
+    value = re.sub(r'<ref(?:\s[^>]*)?(?<!/)>(.*?)</ref>', ref_name, value, flags=re.S)
+    value = re.sub(r'<ref[^>]*/>', '', value)
+    return [x.strip() for x in value.split(',') if x.strip()]
 
 
-def wiktionary(word: str, reading: str):
+POS_HEADINGS = {
+    'Noun', 'Proper noun', 'Verb', 'Adjective', 'Adverb', 'Interjection', 'Pronoun', 'Phrase', 'Particle',
+    'Suffix', 'Prefix', 'Counter', 'Numeral', 'Conjunction', 'Affix', 'Adnominal', 'Determiner', 'Proverb', 'Idiom',
+}
+
+
+def proper_noun_only(chunk: str) -> bool:
+    """只有「Proper noun」的段落（人名、地名）：念法剛好一樣，但不是我們的詞"""
+    pos = {h for h in re.findall(r'^=+\s*([^=\n]+?)\s*=+\s*$', chunk, re.M) if h in POS_HEADINGS}
+    return pos == {'Proper noun'}
+
+
+def alt_spellings(chunk: str) -> set[str]:
+    """{{ja-kanjitab|alt=今日}}：這一段是哪些漢字的念法"""
+    out = set()
+    for body in templates(chunk, 'ja-kanjitab'):
+        for x in template_params(body)[1].get('alt', '').split(','):
+            out.add(x.split(':')[0].strip())
+    return out
+
+
+def relevant_chunks(section: str, mention: str | None) -> list[str]:
     """
-    {{ja-pron}} 裡讀音跟我們一樣的那幾條的 acc（第 1 個讀音用 acc=，第 2 個用 acc2=…）。
-    假名的頁面常常只有 {{ja-see|今日は}}，發音寫在漢字那頁：跟過去查一層
+    把頁面依 ===Etymology N=== 切段。假名頁常常同時放好幾個同音字（きょう：今日、京、経…），
+    mention 有給的話，只留下 alt= 列了這個漢字的段落（寫在最前面的發音是共用的，也留著）
     """
+    parts = re.split(r'^===\s*Etymology \d+\s*===\s*$', section, flags=re.M)
+    pre, etyms = parts[0], parts[1:]
+    chunks = [pre] + etyms
+    if mention is not None:
+        if any(alt_spellings(c) for c in chunks):
+            hits = [e for e in etyms if mention in alt_spellings(e)]
+            pre_hit = mention in alt_spellings(pre)
+        else:
+            hits = [e for e in etyms if mention in e]
+            pre_hit = mention in pre
+        chunks = [pre] + hits if hits else (chunks if pre_hit else [])
+    return [c for c in chunks if not proper_noun_only(c)]
+
+
+class Wiki:
+    def __init__(self):
+        self.acc: list[int] = []
+        self.refs: list[str] = []
+        self.seen: list[str] = []
+        self.note = ''
+
+    def add(self, accents: list[int], refs: list[str]):
+        self.acc += [a for a in accents if a not in self.acc]
+        self.refs += [r for r in refs if r not in self.refs]
+
+
+def read_pron(section: str, title: str, reading: str, out: Wiki, mention: str | None = None):
+    """
+    {{ja-pron}}（有些頁面用 {{ja-IPA}}）裡讀音跟我們一樣的那幾條的 acc 和 acc_ref。
+    第 1 個讀音用 acc=（或 acc1=），第 2 個用 acc2=…；假名頁可以不寫讀音，就是頁面標題
+    """
+    wanted = {reading, READING_ALIASES.get(reading, reading)}
+    for chunk in relevant_chunks(section, mention):
+        for name in ('ja-pron', 'ja-IPA'):
+            for body in templates(chunk, name):
+                positional, named = template_params(body)
+                positional = [p for p in positional if p]
+                if not positional and KANA_ONLY.fullmatch(title):
+                    positional = [title]
+                for i, r in enumerate(positional, 1):
+                    r = clean_reading(r)
+                    out.seen.append(r)
+                    if r not in wanted:
+                        continue
+                    keys = [f'acc{i}'] + (['acc'] if i == 1 else [])
+                    if i == 1:
+                        # 只有一個讀音卻寫了 acc2、acc3：是同一個讀音的其他重音（難しい：acc1=0、acc2=4）
+                        keys += [k for k in named if re.fullmatch(r'acc\d+', k) and int(k[3:]) > len(positional)]
+                    for key in keys:
+                        accents = wiki_accents(named.get(key, ''), reading)
+                        if accents:
+                            out.add(accents, clean_refs(named.get(f'{key}_ref', '')))
+
+
+def read_page(title: str, word: str, reading: str, out: Wiki):
+    """跟過去別的頁面查：漢字的字跟到假名頁時，只看寫了這個漢字的段落（たばこ → タバコ 不用）"""
+    text = fetch(title)
+    if isinstance(text, str):
+        mention = word if KANA_ONLY.fullmatch(title) and not KANA_ONLY.fullmatch(word) else None
+        read_pron(japanese_section(text), title, reading, out, mention)
+
+
+def wiktionary(word: str, reading: str) -> Wiki:
+    """
+    先看單字本身的頁面；沒有的話跟著 {{ja-see|…}} 查一層（假名頁常常只寫「請看漢字那頁」，
+    漢字頁也常常只寫「請看假名那頁」）；漢字頁還是沒有這個讀音，就直接查假名頁（今日 → きょう）
+    """
+    out = Wiki()
     text = fetch(word)
     if text is FAILED:
-        return [], '查詢失敗，重跑會再查'
-    if text is None:
-        return [], '沒有這個頁面'
-    section = japanese_section(text)
-    found: list[int] = []
-    readings_seen: list[str] = []
-    pron_accents(section, word, reading, found, readings_seen)
-    if not found:
-        for body in templates(section, 'ja-see'):
-            for target in template_params(body)[0][:3]:
-                t = fetch(target)
-                if isinstance(t, str):
-                    pron_accents(japanese_section(t), word, reading, found, readings_seen)
-    if found:
-        return found, ''
-    if reading in readings_seen:
-        return [], 'Wiktionary 有這個讀音，但沒有標重音'
-    if readings_seen:
-        return [], f'Wiktionary 只有「{"、".join(dict.fromkeys(r for r in readings_seen if r))}」的讀音'
-    return [], '頁面沒有日文發音'
+        out.note = '查詢失敗，重跑會再查'
+        return out
+    if text:
+        section = japanese_section(text)
+        read_pron(section, word, reading, out)
+        if not out.acc:
+            for body in templates(section, 'ja-see'):
+                for target in template_params(body)[0][:8]:
+                    read_page(target, word, reading, out)
+    if not out.acc and not KANA_ONLY.fullmatch(word):
+        read_page(reading, word, reading, out)
+    if out.acc:
+        return out
+    if text is None and not out.seen:
+        out.note = '沒有這個頁面'
+    elif reading in out.seen:
+        out.note = 'Wiktionary 有這個讀音，但沒有標重音'
+    elif out.seen:
+        out.note = f'Wiktionary 只有「{"、".join(dict.fromkeys(r for r in out.seen if r))}」的讀音'
+    else:
+        out.note = '頁面沒有日文發音'
+    return out
+
+
+# ---------- 比對 ----------
+def compare(u_acc: list[int], w_acc: list[int]):
+    """回傳（狀態, 採用的重音, 備註）。部分相同：採用兩邊共同的，照 Wiktionary 列的順序取第一個"""
+    if not u_acc or not w_acc:
+        return MISSING, None, ''
+    if set(u_acc) == set(w_acc):
+        return OK, w_acc[0], ''
+    common = [a for a in w_acc if a in u_acc]
+    if common:
+        return OK, common[0], f'部分相同，採用 {common[0]}'
+    return DIFF, None, ''
+
+
+class Check:
+    """一個詞兩邊查的結果"""
+
+    def __init__(self, word: str, reading: str, nodes=None, matched=None):
+        if nodes is None:
+            nodes, matched = unidic_nodes(word, reading)
+        self.nodes = nodes
+        self.u_shown = shown(nodes) if matched or len(nodes) > 1 else ''
+        self.u_acc = accents_of(feat(nodes[0], 'aType')) if matched and len(nodes) == 1 else []
+        self.notes = [] if matched else [f'UniDic 讀成「{kana_of(nodes)}」']
+        self.wiki = wiktionary(word, reading)
+        if self.wiki.note:
+            self.notes.append(self.wiki.note)
+        self.status, self.accent, note = compare(self.u_acc, self.wiki.acc)
+        if note:
+            self.notes.append(note)
+        if len(nodes) > 1:
+            self.status, self.accent = COMPOUND, None
+
+    def summary(self) -> str:
+        """辭書形／名詞那一欄的重音"""
+        if self.accent is not None:
+            return f'{self.accent}（{self.status}）'
+        return f'UniDic {joined(self.u_acc) or "無"}／Wiktionary {joined(self.wiki.acc) or "無"}（{self.status}）'
+
+
+# 〜ます形的重音核固定在「ま」（〜ません 在「せ」）：離結尾幾拍
+MASU_TAILS = {'ます': 1, 'ません': 1, 'ました': 2}
+
+
+def masu_tail(nodes) -> int | None:
+    """後面接的是不是 ます／ませ+ん／まし+た"""
+    tail = ''.join(n.surface for n in nodes)
+    if nodes and all(feat(n, 'pos1') == '助動詞' for n in nodes):
+        return MASU_TAILS.get(tail)
+    return None
+
+
+def masu_rule(nodes, reading: str):
+    """
+    單一動詞的〜ます形（UniDic 切成［動詞］＋ます）：重音核 = 拍數 − 1（〜ました 是 − 2）。
+    名詞＋します（［名詞］＋し＋ます）：名詞是平板 → 核在「ま」；名詞不是平板 → 核 = 名詞的核。
+    回傳（種類, 離結尾幾拍, 前面那個詞的節點）或 None
+    """
+    if len(nodes) >= 2 and feat(nodes[0], 'pos1') == '動詞':
+        back = masu_tail(nodes[1:])
+        if back:
+            return 'verb', back, nodes[0]
+    if len(nodes) >= 3 and feat(nodes[0], 'pos1') == '名詞' and feat(nodes[1], 'lemma') == '為る':
+        back = masu_tail(nodes[2:])
+        if back:
+            return 'suru', back, nodes[0]
+    return None
+
+
+def classify(word: str, reading: str):
+    """回傳 CSV 的一列（不含「出現在」）和採用的重音"""
+    def row(check: Check | None, status, accent=None, base='', base_acc='', notes=()):
+        return [
+            word, reading,
+            check.u_shown if check else '',
+            joined(check.wiki.acc) if check else '',
+            ','.join(check.wiki.refs) if check else '',
+            status,
+            '' if accent is None else str(accent),
+            base, base_acc,
+            '；'.join(dict.fromkeys([*(check.notes if check else []), *notes])),
+        ], accent
+
+    if word.startswith('〜'):
+        return row(None, SKIP, notes=['「〜」開頭的詞尾'])
+    nodes, matched = unidic_nodes(word, reading)
+    if len(nodes) == 1 and feat(nodes[0], 'pos1') == '助詞':
+        return row(None, SKIP, notes=['助詞'])
+
+    check = Check(word, reading, nodes, matched)
+    if len(nodes) == 1:
+        return row(check, check.status, check.accent)
+
+    rule = masu_rule(nodes, reading) if matched else None
+    if not rule:
+        return row(check, COMPOUND)
+
+    kind, back, head = rule
+    n = mora_count(reading)
+    check.notes = []  # 整個〜ます形本來就很少有自己的頁面，「沒有這個頁面」不用寫
+    if kind == 'verb':
+        base, base_reading = feat(head, 'orthBase'), hira(feat(head, 'kanaBase'))
+        lemma = Check(base, base_reading)
+        accent = n - back
+        base_col = f'{base}（{base_reading}）'
+        notes = []
+    else:
+        noun, noun_reading = head.surface, hira(feat(head, 'kana'))
+        lemma = Check(noun, noun_reading)
+        base_col = f'{noun}（{noun_reading}）名詞'
+        if lemma.accent is None:
+            return row(check, COMPOUND, base=base_col, base_acc=lemma.summary(),
+                       notes=[f'名詞「{noun}」的重音{lemma.status}，套不了規則'])
+        accent = n - back if lemma.accent == 0 else lemma.accent
+        notes = [f'名詞是{"平板，核在「ま」" if lemma.accent == 0 else f" {lemma.accent}，核跟名詞一樣"}']
+
+    w_acc = check.wiki.acc
+    if w_acc and accent not in w_acc:
+        return row(check, DIFF, base=base_col, base_acc=lemma.summary(),
+                   notes=[*notes, f'規則推出 {accent}，Wiktionary 是 {joined(w_acc)}'])
+    if w_acc:
+        notes.append(f'Wiktionary 也是 {accent}')
+    return row(check, RULE, accent, base_col, lemma.summary(), notes)
 
 
 def main():
@@ -259,31 +500,21 @@ def main():
         words = words[:limit]
     rows, accents = [], {}
     for n, w in enumerate(words, 1):
-        word, reading = w['word'], w['reading']
         if n % 50 == 0:
             print(f'{n}/{len(words)}', file=sys.stderr)
-        u_acc, u_shown, compound, u_note = unidic(word, reading)
-        w_acc, w_note = wiktionary(word, reading)
-        if compound:
-            status = COMPOUND
-        elif not u_acc or not w_acc:
-            status = MISSING
-        elif set(u_acc) == set(w_acc):
-            status = OK
-            accents[w['jp']] = w_acc[0]
-        else:
-            status = DIFF
-            if set(u_acc) & set(w_acc):
-                u_note = '部分相同：' + ','.join(str(a) for a in u_acc if a in w_acc)
-        rows.append([word, reading, u_shown, ','.join(map(str, w_acc)), status, '；'.join(x for x in [u_note, w_note] if x), '、'.join(w['units'])])
+        cells, accent = classify(w['word'], w['reading'])
+        rows.append([*cells, '、'.join(w['units'])])
+        if accent is not None:
+            accents[w['jp']] = accent
         CACHE.write_text(json.dumps(cache, ensure_ascii=False), encoding='utf-8')
 
     with REPORT.open('w', encoding='utf-8-sig', newline='') as f:
         out = csv.writer(f)
-        out.writerow(['單字', '讀音', 'UniDic 重音', 'Wiktionary 重音', '狀態', '備註', '出現在'])
+        out.writerow(['單字', '讀音', 'UniDic 重音', 'Wiktionary 重音', 'acc_ref（出處）', '狀態', '採用',
+                      '辭書形／名詞', '辭書形／名詞的重音', '備註', '出現在'])
         out.writerows(rows)
 
-    counts = {s: sum(1 for r in rows if r[4] == s) for s in (OK, DIFF, MISSING, COMPOUND)}
+    counts = {s: sum(1 for r in rows if r[5] == s) for s in STATUSES}
     print(f'共 {len(rows)} 個單字：' + '、'.join(f'{k} {v}' for k, v in counts.items()))
     if limit:
         return
@@ -292,7 +523,8 @@ def main():
     OUT_TS.write_text(
         '/*\n'
         ' * 單字的重音：由 scripts/accent/lookup.py 產生，不要手動修改。\n'
-        ' * 只收 UniDic 和 Wiktionary 一致的；其他的列在 scripts/accent/accent-report.csv 等人工確認。\n'
+        ' * 收 UniDic 和 Wiktionary 一致的，和〜ます形照規則推出來的；\n'
+        ' * 其他的列在 scripts/accent/accent-report.csv 等人工確認。\n'
         ' * key 是單字（Vocab 第一欄），值是重音核的位置：0 = 平板，n = 第 n 拍之後下降。\n'
         ' */\n'
         f'export const ACCENTS: Record<string, number> = {{\n{entries}\n}};\n',

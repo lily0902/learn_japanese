@@ -482,15 +482,18 @@ body.no-furi .vcard.show .v-jp rt { visibility: visible; }
  * 重音：高的拍上面畫線，升高的地方畫直線，下降的地方往下勾（參考書的標法）。
  * 用文法的藍色；線的粗細跟著字級走
  */
-.pitch { display: inline-flex; align-items: baseline; gap: 8px; }
+/* 空間不夠時「中高」整個換到下一行，不要拆成兩行 */
+.pitch { display: inline-flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; }
 .pitch-kana { display: inline-flex; padding-top: .2em; font-family: var(--font-ja); font-weight: 600; }
 .pm { --pl: max(1.5px, .07em); padding: 0 .06em; }
 .pm.hi { box-shadow: inset 0 var(--pl) 0 var(--ai); }
 .pm.hi.rise { box-shadow: inset var(--pl) var(--pl) 0 var(--ai); }
 .pm.hi.drop { box-shadow: inset calc(-1 * var(--pl)) var(--pl) 0 var(--ai); }
 .pm.hi.rise.drop { box-shadow: inset var(--pl) var(--pl) 0 var(--ai), inset calc(-1 * var(--pl)) 0 0 var(--ai); }
-.pitch-type { font-size: 12px; font-weight: 500; color: var(--ink-3); }
+.pitch-type { font-size: 12px; font-weight: 500; color: var(--ink-3); white-space: nowrap; }
 .v-acc { margin: -2px 0 2px; font-size: 15px; }
+/* 8 個字以上的念法（しゅうしょくします）：卡片右邊要留給朗讀按鈕，字小一點才放得下 */
+.v-acc.pitch-long { font-size: 13px; }
 .fc-acc { justify-content: center; font-size: 18px; }
 .fc-reading.pitch { justify-content: center; }
 .fc-reading .pitch-type { font-size: 13px; font-family: var(--font-body); }
