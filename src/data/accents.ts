@@ -1,6 +1,7 @@
 /*
  * 單字的重音：由 scripts/accent/lookup.py 產生，不要手動修改。
- * 收 UniDic 和 Wiktionary 一致的、〜ます形照規則推出來的、複合詞採用 Wiktionary 有出處的，和人工決定的；
+ * 收 UniDic 和 Wiktionary 一致的、〜ます形照規則推出來的、複合詞採用 Wiktionary 有出處的、
+ * 照構詞規律推論的，和 ja／en 兩個 Wiktionary 一致的；
  * 其他的列在 scripts/accent/accent-report.csv 等人工確認。
  * key 是單字（Vocab 第一欄），值是重音核的位置：0 = 平板，n = 第 n 拍之後下降。
  */
@@ -15,6 +16,7 @@ export const ACCENTS: Record<string, number> = {
   "いってらっしゃい": 6,
   "ただいま": 2,
   "おかえりなさい": 6,
+  "どういたしまして": 1,
   "ごめんなさい": 5,
   "ゼロ": 1,
   "一[いち]": 2,
@@ -64,6 +66,7 @@ export const ACCENTS: Record<string, number> = {
   "お兄[にい]さん": 2,
   "お姉[ねえ]さん": 2,
   "おじいさん": 2,
+  "おばあさん": 2,
   "私[わたし]": 0,
   "あなた": 2,
   "学生[がくせい]": 0,
@@ -73,6 +76,8 @@ export const ACCENTS: Record<string, number> = {
   "名前[なまえ]": 0,
   "はい": 1,
   "いいえ": 3,
+  "はじめまして": 4,
+  "こちらこそ": 4,
   "これ": 0,
   "それ": 0,
   "あれ": 0,
@@ -224,6 +229,8 @@ export const ACCENTS: Record<string, number> = {
   "公園[こうえん]": 0,
   "銀行[ぎんこう]": 0,
   "子供[こども]": 0,
+  "男[おとこ]の人[ひと]": 6,
+  "女[おんな]の人[ひと]": 6,
   "一[ひと]つ": 2,
   "二[ふた]つ": 3,
   "三[みっ]つ": 3,

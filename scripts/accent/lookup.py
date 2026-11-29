@@ -8,7 +8,7 @@
 
 輸出：
   scripts/accent/accent-report.csv  全部單字的查詢結果，給人工確認（Excel 可直接開）
-  src/data/accents.ts               「採用」欄有值的重音（一致、規則、採用 Wiktionary、人工決定），網站用
+  src/data/accents.ts               「採用」欄有值的重音（一致、規則、採用 Wiktionary、規則推論、兩個 Wiktionary 一致），網站用
 Wiktionary 的回應快取在 scripts/accent/.cache.json，重跑不會重新下載。
 
 重音的寫法：數字是重音核的位置，0 = 平板（沒有下降），n = 第 n 拍之後下降。
@@ -18,7 +18,8 @@ Wiktionary 的回應快取在 scripts/accent/.cache.json，重跑不會重新下
   一致            UniDic 和 Wiktionary 一樣；兩邊列的重音只有部分相同時，採用共同的那個
   規則            〜ます／〜ません／〜ました，重音核照規則算（見 masu_rule）；名詞＋に 跟名詞一樣
   採用 Wiktionary 複合詞 UniDic 沒有整個詞的重音，Wiktionary 有而且註明了出處（acc_ref）：用它的第一個值
-  人工決定        看過報告之後直接決定的（MANUAL）
+  規則推論        看過報告之後，照構詞規律直接決定的（MANUAL）
+  兩個 Wiktionary 一致  其他方法都查不到時，再查 ja.wiktionary，跟 en.wiktionary 一樣才採用
   不一致          兩邊沒有共同的重音，或規則算出來的跟 Wiktionary 不同 → 人工確認
   缺資料          有一邊查不到 → 人工確認
   複合詞，需確認  UniDic 切成好幾個詞，又不是上面能處理的 → 人工確認
@@ -44,23 +45,33 @@ CACHE = HERE / '.cache.json'
 REPORT = HERE / 'accent-report.csv'
 OUT_TS = ROOT / 'src' / 'data' / 'accents.ts'
 
-API = 'https://en.wiktionary.org/w/api.php'
 USER_AGENT = 'learn-japanese-accent-lookup/1.0 (personal Japanese study site; one-off batch at 1 request per second)'
 DELAY = 1.0
 
-OK, RULE, WIKI_ONLY, PICKED = '一致', '規則', '採用 Wiktionary', '人工決定'
+OK, RULE, WIKI_ONLY, INFERRED, TWO_WIKIS = '一致', '規則', '採用 Wiktionary', '規則推論', '兩個 Wiktionary 一致'
 DIFF, MISSING, COMPOUND, SKIP = '不一致', '缺資料', '複合詞，需確認', '不標'
-STATUSES = (OK, RULE, WIKI_ONLY, PICKED, DIFF, MISSING, COMPOUND, SKIP)
+STATUSES = (OK, RULE, WIKI_ONLY, INFERRED, TWO_WIKIS, DIFF, MISSING, COMPOUND, SKIP)
+UNRESOLVED = (DIFF, MISSING, COMPOUND)
 
 # ---------- 人工決定（看過 accent-report.csv 之後決定的，重跑也會保留） ----------
-# 直接採用的重音
+# 照構詞規律直接決定的重音（狀態「規則推論」）
 MANUAL = {
     'いってきます': 5, 'いってらっしゃい': 6, 'ありがとうございます': 2, '一緒に': 0, '実は': 2,
     '何曜日': 3, 'お兄さん': 2, 'お酒': 0, '一人で': 2, 'かしこまりました': 6,
+    'はじめまして': 4, 'こちらこそ': 4, 'どういたしまして': 1, 'おばあさん': 2,
 }
 # UniDic 的切法套不上規則，但前面其實是一個名詞：查名詞的重音，兩邊一致才套規則
-#   名詞＋します → 跟〜します的規則一樣；名詞＋に → 跟名詞一樣
-NOUN_HEAD = {'お願いします': ('お願い', 'おねがい'), '自由に': ('自由', 'じゆう')}
+#   名詞＋します → 跟〜します的規則一樣；名詞＋でした → 名詞是平板，核在「で」；名詞＋に → 跟名詞一樣
+#   第三個值是套上之後的狀態
+NOUN_HEAD = {
+    'お願いします': ('お願い', 'おねがい', RULE),
+    '自由に': ('自由', 'じゆう', RULE),
+    'ごちそうさまでした': ('ごちそうさま', 'ごちそうさま', INFERRED),
+}
+# 需確認的詞，備註加上的說明
+EXTRA_NOTES = {
+    '台湾人': '日本人 是 4（核在「じ」），照同樣規律應為 5，但 Wiktionary 是 3，需確認',
+}
 # 不標重音
 NO_MARK = {
     'もう一度お願いします', 'どうぞよろしくお願いします', 'いいですね', '背が高い', '頭がいい',
@@ -135,16 +146,20 @@ last_request = 0.0
 FAILED = object()
 
 
-def fetch(title: str):
+def fetch(title: str, wiki: str = 'en'):
     """
-    取頁面原始碼（wikitext）。沒有這個頁面回傳 None；連不上回傳 FAILED（不寫進快取，下次重跑會再查）。
+    取頁面原始碼（wikitext）。wiki 是 'en' 或 'ja'（ja.wiktionary，快取的 key 前面加 ja:）。
+    沒有這個頁面回傳 None；連不上回傳 FAILED（不寫進快取，下次重跑會再查）。
     每次請求至少間隔 1 秒；被限速（429）時照 Retry-After 等，最多試 5 次
     """
     global last_request
-    if title in cache:
-        return cache[title]
+    key = title if wiki == 'en' else f'{wiki}:{title}'
+    if key in cache:
+        return cache[key]
     params = {'action': 'query', 'prop': 'revisions', 'rvprop': 'content', 'rvslots': 'main', 'format': 'json', 'titles': title}
-    url = f'{API}?{urllib.parse.urlencode(params)}'
+    if wiki != 'en':
+        params['redirects'] = '1'  # ja.wiktionary 的假名頁常常是轉址（ごちそうさま → 御馳走様）
+    url = f'https://{wiki}.wiktionary.org/w/api.php?{urllib.parse.urlencode(params)}'
     for attempt in range(5):
         wait = DELAY - (time.monotonic() - last_request)
         if wait > 0:
@@ -156,7 +171,7 @@ def fetch(title: str):
                 data = json.load(r)
             page = next(iter(data['query']['pages'].values()))
             text = None if 'missing' in page else page['revisions'][0]['slots']['main']['*']
-            cache[title] = text
+            cache[key] = text
             return text
         except urllib.error.HTTPError as e:
             if e.code in (429, 503):
@@ -385,6 +400,46 @@ def wiktionary(word: str, reading: str) -> Wiki:
     return out
 
 
+# ---------- ja.wiktionary ----------
+def ja_section(text: str) -> str:
+    """ja.wiktionary 的日文段落：=={{ja}}==、=={{L|ja}}==；轉址過來的短頁面沒有標題，整頁都算"""
+    m = re.search(r'^==\s*(?:\{\{(?:L\|)?ja\}\}|日本語)\s*==\s*$(.*?)(?=^==[^=]|\Z)', text, re.M | re.S)
+    if m:
+        return m.group(1)
+    return '' if re.search(r'^==[^=]', text, re.M) else text
+
+
+def ja_pointers(section: str) -> list[str]:
+    """
+    漢字頁常常只指向假名頁：'''[[おとこのひと]]''' 参照、「[[なにも]]」の漢字表記、
+    '''[[おねがい]]'''の漢字表記、{{ja-wagokanji|ちかく}}
+    """
+    found = re.findall(r"\[\[([^\]|#]+)\]\]'*」?\s*(?:の漢字表記|参照)", section)
+    found += re.findall(r'\{\{(?:ja-wagokanji|wagokanji of)\|([^}|]+)', section)
+    return list(dict.fromkeys(f.strip() for f in found))
+
+
+def ja_wiktionary(word: str, reading: str) -> Wiki:
+    """
+    ja.wiktionary 的重音也寫成 {{ja-pron|acc=…}}（假名頁不寫讀音，就是頁面標題）。
+    先看單字本身的頁面，沒有就跟著「〜の漢字表記」「〜参照」到假名頁，再沒有就直接查假名頁
+    """
+    out = Wiki()
+    text = fetch(word, 'ja')
+    if isinstance(text, str):
+        section = ja_section(text)
+        read_pron(section, word, reading, out)
+        for target in ja_pointers(section) if not out.acc else []:
+            t = fetch(target, 'ja')
+            if isinstance(t, str):
+                read_pron(ja_section(t), target, reading, out)
+    if not out.acc and not KANA_ONLY.fullmatch(word):
+        t = fetch(reading, 'ja')
+        if isinstance(t, str):
+            read_pron(ja_section(t), reading, reading, out)
+    return out
+
+
 # ---------- 比對 ----------
 def compare(u_acc: list[int], w_acc: list[int]):
     """回傳（狀態, 採用的重音, 備註）。部分相同：採用兩邊共同的，照 Wiktionary 列的順序取第一個"""
@@ -460,6 +515,7 @@ class Result:
                  base: str = '', base_acc: str = '', notes=()):
         self.check, self.status, self.accent = check, status, accent
         self.base, self.base_acc, self.notes = base, base_acc, list(notes)
+        self.ja: Wiki | None = None  # 只有其他方法都查不到的才查 ja.wiktionary
 
     def cells(self, word: str, reading: str) -> list[str]:
         c = self.check
@@ -468,6 +524,7 @@ class Result:
             c.u_shown if c else '',
             joined(c.wiki.acc) if c else '',
             ','.join(c.wiki.refs) if c else '',
+            joined(self.ja.acc) if self.ja else '',
             self.status,
             '' if self.accent is None else str(self.accent),
             self.base, self.base_acc,
@@ -475,20 +532,34 @@ class Result:
         ]
 
 
+def suffix_accent(noun_acc: int, tail: str, n: int):
+    """
+    名詞後面接東西之後，整個詞的重音核（n 是整個詞的拍數）。回傳（重音, 備註）
+      〜します：名詞是平板 → 核在「ま」；〜でした：名詞是平板 → 核在「で」
+      名詞不是平板，或後面接的是〜に：核 = 名詞的核
+    """
+    if tail.startswith('し') and tail[1:] in MASU_TAILS:
+        back, where = MASU_TAILS[tail[1:]], '「ま」' if tail[1:] != 'ません' else '「せ」'
+    elif tail == 'でした':
+        back, where = 2, '「で」'
+    else:
+        return noun_acc, f'名詞＋{tail}：核跟名詞一樣'
+    if noun_acc == 0:
+        return n - back, f'名詞是平板，核在{where}'
+    return noun_acc, f'名詞是 {noun_acc}，核跟名詞一樣'
+
+
 def noun_rule(noun: str, noun_reading: str, tail: str, n: int):
-    """
-    名詞後面接〜します／〜に：查名詞本身的重音（兩邊要一致），回傳（重音或 None, 名詞的 Check, 備註）
-      〜します：名詞是平板 → 核在「ま」；名詞不是平板 → 核 = 名詞的核
-      〜に：跟名詞一樣
-    """
+    """查名詞本身的重音（兩邊要一致）再套 suffix_accent。回傳（重音或 None, 名詞的 Check, 備註）"""
     lemma = Check(noun, noun_reading)
     if lemma.status != OK:
-        return None, lemma, f'名詞「{noun}」兩邊沒有一致的重音，套不了規則'
-    if tail.startswith('し') and tail[1:] in MASU_TAILS:
-        if lemma.accent == 0:
-            return n - MASU_TAILS[tail[1:]], lemma, '名詞是平板，核在「ま」'
-        return lemma.accent, lemma, f'名詞是 {lemma.accent}，核跟名詞一樣'
-    return lemma.accent, lemma, f'名詞＋{tail}：核跟名詞一樣'
+        note = f'名詞「{noun}」兩邊沒有一致的重音，套不了規則'
+        if lemma.wiki.acc:
+            guess, _ = suffix_accent(lemma.wiki.acc[0], tail, n)
+            note += f'（只看 Wiktionary 的話，{noun} 是 {lemma.wiki.acc[0]}，照規則會是 {guess}）'
+        return None, lemma, note
+    accent, note = suffix_accent(lemma.accent, tail, n)
+    return accent, lemma, note
 
 
 def auto_classify(word: str, reading: str) -> Result:
@@ -504,10 +575,11 @@ def auto_classify(word: str, reading: str) -> Result:
     if len(nodes) == 1:
         return Result(check, check.status, check.accent)
 
-    n = mora_count(reading)
+    n = mora_count(reading)  # 整個詞的拍數：重音核從整個詞的第一拍數起
     rule = masu_rule(nodes, reading) if matched else None
+    ok_status = RULE
     if word in NOUN_HEAD:
-        noun, noun_reading = NOUN_HEAD[word]
+        noun, noun_reading, ok_status = NOUN_HEAD[word]
         accent, lemma, note = noun_rule(noun, noun_reading, word[len(noun):], n)
         base_col, notes = f'{noun}（{noun_reading}）名詞', [note]
         if accent is not None:
@@ -538,16 +610,28 @@ def auto_classify(word: str, reading: str) -> Result:
                       [*notes, f'規則推出 {accent}，Wiktionary 是 {joined(w_acc)}'])
     if w_acc:
         notes.append(f'Wiktionary 也是 {accent}')
-    return Result(check, RULE, accent, base_col, lemma.summary(), notes)
+    return Result(check, ok_status, accent, base_col, lemma.summary(), notes)
 
 
 def classify(word: str, reading: str) -> Result:
-    """先自動判斷，再套用人工決定"""
+    """
+    先自動判斷，再套用人工決定；複合詞 Wiktionary 有出處的直接採用；
+    還是查不到的，再查 ja.wiktionary，跟 en.wiktionary 一樣才採用
+    """
     r = auto_classify(word, reading)
     if word in MANUAL:
-        r.status, r.accent = PICKED, MANUAL[word]
+        r.status, r.accent = INFERRED, MANUAL[word]
     elif r.status == COMPOUND and r.check and r.check.wiki.refs:
         r.status, r.accent = WIKI_ONLY, r.check.wiki.acc[0]
+    elif r.status in UNRESOLVED and r.check:
+        r.ja = ja_wiktionary(word, reading)
+        en = r.check.wiki.acc
+        if r.ja.acc and en and set(r.ja.acc) == set(en):
+            r.status, r.accent = TWO_WIKIS, en[0]
+        elif r.ja.acc:
+            r.notes.append(f'ja.wiktionary 是 {joined(r.ja.acc)}，en.wiktionary 是 {joined(en) or "無"}')
+    if word in EXTRA_NOTES:
+        r.notes.append(EXTRA_NOTES[word])
     return r
 
 
@@ -569,11 +653,11 @@ def main():
 
     with REPORT.open('w', encoding='utf-8-sig', newline='') as f:
         out = csv.writer(f)
-        out.writerow(['單字', '讀音', 'UniDic 重音', 'Wiktionary 重音', 'acc_ref（出處）', '狀態', '採用',
+        out.writerow(['單字', '讀音', 'UniDic 重音', 'Wiktionary 重音', 'acc_ref（出處）', 'ja.wiktionary 重音', '狀態', '採用',
                       '辭書形／名詞', '辭書形／名詞的重音', '備註', '出現在'])
         out.writerows(rows)
 
-    counts = {s: sum(1 for r in rows if r[5] == s) for s in STATUSES}
+    counts = {s: sum(1 for r in rows if r[6] == s) for s in STATUSES}
     print(f'共 {len(rows)} 個單字：' + '、'.join(f'{k} {v}' for k, v in counts.items()))
     if limit:
         return
@@ -582,7 +666,8 @@ def main():
     OUT_TS.write_text(
         '/*\n'
         ' * 單字的重音：由 scripts/accent/lookup.py 產生，不要手動修改。\n'
-        ' * 收 UniDic 和 Wiktionary 一致的、〜ます形照規則推出來的、複合詞採用 Wiktionary 有出處的，和人工決定的；\n'
+        ' * 收 UniDic 和 Wiktionary 一致的、〜ます形照規則推出來的、複合詞採用 Wiktionary 有出處的、\n'
+        ' * 照構詞規律推論的，和 ja／en 兩個 Wiktionary 一致的；\n'
         ' * 其他的列在 scripts/accent/accent-report.csv 等人工確認。\n'
         ' * key 是單字（Vocab 第一欄），值是重音核的位置：0 = 平板，n = 第 n 拍之後下降。\n'
         ' */\n'
