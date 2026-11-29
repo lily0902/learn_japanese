@@ -14,7 +14,7 @@ import { numberCards } from '../src/data/numberCards';
 import type { ContentUpdate, Unit } from '../src/data/types';
 import { today } from '../src/lib/date';
 import { ACCENTS } from '../src/data/accents';
-import { morae, pitchPattern } from '../src/lib/pitch';
+import { accentType, describeAccent, morae, PITCH_EXAMPLES, pitchPattern, takesParticle } from '../src/lib/pitch';
 import { drawSounds, SOUND_SIZE, soundVariants } from '../src/quiz/soundDrill';
 import { judgeAnswer, kanaDiff, matchAnswer, matchDigits, meaningFromKanji, normalize, romaToKana, toShinjitai } from '../src/lib/kana';
 import {
@@ -395,6 +395,18 @@ for (const [reading, accent, want, type] of [
     if (!vocab.has(jp)) err('重音', `accents.ts 的「${jp}」不在單字表裡（改過單字的話重跑 scripts/accent/lookup.py）`);
     else if (accent > morae(kana(jp)).length) err('重音', `「${jp}」的重音 ${accent} 超過拍數`);
   }
+  // 「怎麼看高低線」的例子：重音資料重跑之後，型要跟說明對得上
+  for (const e of PITCH_EXAMPLES) {
+    const accent = ACCENTS[e.word];
+    if (accent === undefined) err('重音', `說明卡的例子「${e.word}」沒有重音資料`);
+    else if (accentType(accent, morae(kana(e.word)).length) !== e.type) {
+      err('重音', `說明卡的例子「${e.word}」是 ${accentType(accent, morae(kana(e.word)).length)}，說明寫的是 ${e.type}`);
+    }
+  }
+  if (describeAccent(3, 4) !== '中高型，第 3 拍之後降下' || describeAccent(0, 3) !== '平板型，沒有降下') {
+    err('重音', `報讀說明不對：${describeAccent(3, 4)}／${describeAccent(0, 3)}`);
+  }
+  if (!takesParticle('名詞') || takesParticle('指示詞') || takesParticle(undefined)) err('重音', '淡色「が」該接的詞性判斷錯了');
 }
 
 // ---- 每天的複習上限 ----

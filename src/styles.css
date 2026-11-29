@@ -484,23 +484,62 @@ body.no-furi .vcard.show .v-jp rt { visibility: visible; }
  */
 /* 空間不夠時「中高」整個換到下一行，不要拆成兩行 */
 .pitch { display: inline-flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; }
-.pitch-kana { display: inline-flex; padding-top: .2em; font-family: var(--font-ja); font-weight: 600; }
-.pm { --pl: max(1.5px, .07em); padding: 0 .06em; }
-.pm.hi { box-shadow: inset 0 var(--pl) 0 var(--ai); }
-.pm.hi.rise { box-shadow: inset var(--pl) var(--pl) 0 var(--ai); }
-.pm.hi.drop { box-shadow: inset calc(-1 * var(--pl)) var(--pl) 0 var(--ai); }
-.pm.hi.rise.drop { box-shadow: inset var(--pl) var(--pl) 0 var(--ai), inset calc(-1 * var(--pl)) 0 0 var(--ai); }
-.pitch-type { font-size: 12px; font-weight: 500; color: var(--ink-3); white-space: nowrap; }
+.pitch-kana { display: inline-flex; font-family: var(--font-ja); font-weight: 600; line-height: 1.5; }
+/* 高的拍：字的上方一條線；升高、下降的地方只往下勾一小段（拉滿整個字高會像選取框） */
+.pm { --pl: max(1.5px, .07em); position: relative; padding: 0 .06em; }
+.pm.hi::before {
+  content: ''; position: absolute; inset: .1em 0 auto; height: .42em;
+  border-top: var(--pl) solid var(--ai); pointer-events: none;
+}
+.pm.hi.rise::before { border-left: var(--pl) solid var(--ai); }
+.pm.hi.drop::before { border-right: var(--pl) solid var(--ai); }
+.pitch-type { font-family: var(--font-body); font-size: 12px; font-weight: 500; color: var(--ink-3); white-space: nowrap; }
+/* 平板、尾高後面淡色的「が」：只是用來看接助詞時降不降，不是這個字的一部分 */
+.pm-particle { color: var(--ink-3); font-weight: 400; }
+/* 漢字的字已經有振假名，重音列是第二次出現的讀音：淡一點、不加粗，中文意思才是第二層 */
 .v-acc { margin: -2px 0 2px; font-size: 15px; }
+.v-acc .pitch-kana, .fc-acc .pitch-kana { color: var(--ink-2); font-weight: 500; }
+/* 全假名的字：線直接畫在標題字上，字級、粗細跟標題字一樣；太長就在拍和拍之間換行 */
+/* 字級看實際寬度：放得下就跟標題字一樣大，四欄太窄時長的招呼語縮到剛好一行（最小 13px，再放不下才換行） */
+.v-jp, .fc { container-type: inline-size; }
+.on-word .pitch-kana {
+  font-weight: inherit; flex-wrap: wrap;
+  font-size: max(13px, min(1em, calc(100cqi / (var(--n) + .3))));
+}
+.on-word .pm { padding: 0; }
+.fc-jp .on-word { justify-content: center; }
+.fc-jp .on-word .pitch-kana { justify-content: center; }
+.fc-jp .on-word .pitch-type { font-size: 13px; }
 /* 8 個字以上的念法（しゅうしょくします）：卡片右邊要留給朗讀按鈕，字小一點才放得下；10 個字以上（ありがとうございます）再小一級 */
 .v-acc.pitch-long { font-size: 13px; }
 .v-acc.pitch-xlong { font-size: 12px; }
 .v-acc.pitch-xlong .pm { padding: 0 .02em; }
 .fc-acc { justify-content: center; font-size: 18px; }
 .fc-reading.pitch { justify-content: center; }
-.fc-reading .pitch-type { font-size: 13px; font-family: var(--font-body); }
-/* 讀音被遮住時，高低線也一起藏起來：上面寫的就是念法 */
+.fc-reading .pitch-type { font-size: 13px; }
+/* 讀音被遮住時，高低線也一起藏起來：上面寫的就是念法（全假名的字讀音本來就看得到，線畫在標題字上，照常顯示） */
 .kana-cover .vcard:not(.show) .v-acc, body.no-furi .vcard:not(.show) .v-acc { visibility: hidden; }
+
+/* 「怎麼看高低線」：單字頁提示下面的說明卡，四種型各一個例子 */
+.hint .hint-link { padding: 0; }
+.pitch-help {
+  margin-top: 12px; padding: 14px 16px 16px; display: grid; gap: 10px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow-1);
+}
+.ph-head { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; }
+.ph-head h3 { font-size: 17px; }
+.ph-head h3:focus:not(:focus-visible) { outline: none; }
+.ph-head .link-btn { padding: 0; font-size: 14px; }
+.ph-lead, .ph-foot { font-size: 14px; color: var(--ink-2); }
+.ph-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+.ph-item {
+  display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 8px;
+  padding: 8px 8px 10px 12px; background: var(--paper); border-radius: var(--r-sm);
+}
+.ph-pitch { font-size: 22px; }
+.ph-pitch .pitch-type { display: none; }
+.ph-desc { grid-column: 1 / -1; font-size: 14px; color: var(--ink-2); }
+.ph-desc b { color: var(--ai); margin-right: 6px; }
 /* 遮住中文：字變透明、只留模糊的陰影。不用 filter: blur，不然鍵盤的 focus 外框也會一起糊掉 */
 .zh-cover .v-zh, .zh-cover .ex-zh, .zh-cover .bubble .b-zh {
   color: transparent; text-shadow: 0 0 7px var(--ink-2); user-select: none; cursor: pointer;

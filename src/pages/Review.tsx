@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { Jp } from '../components/Jp';
 import { FalseFriend, Hanko, useKey } from '../components/Misc';
-import { WordPitch } from '../components/Pitch';
+import { hasPitch, isKanaWord, WordPitch } from '../components/Pitch';
 import { RecordBar } from '../components/Recorder';
 import { SpeakButton } from '../components/SpeakButton';
 import { getUnit, NUMBER_CARDS, QUESTIONS, SENTENCES, unitLabel, WORDS } from '../data';
@@ -44,8 +44,13 @@ type Deck = 'word' | 'sentence' | 'number';
 /** 記得幾次以上的單字改成看中文想日文：先認得，再說得出來（忘記了就退回看日文） */
 export const REVERSE_AFTER = 2;
 
-/** 一張卡的正面與背面；produce = 先開口說再翻面，mode 是這種卡的提示標籤 */
-interface Face { produce: boolean; mode?: string; tap?: string; front: ReactNode; back: ReactNode; say: string; useKana: boolean }
+/**
+ * 一張卡的正面與背面；produce = 先開口說再翻面，mode 是這種卡的提示標籤。
+ * flippedFront：翻面之後正面換成這個（全假名的字翻面後，高低線直接畫在大字上）
+ */
+interface Face {
+  produce: boolean; mode?: string; tap?: string; front: ReactNode; flippedFront?: ReactNode; back: ReactNode; say: string; useKana: boolean;
+}
 
 function faceOf(key: string, card: Card): Face | null {
   const word = WORDS.get(key);
@@ -55,10 +60,16 @@ function faceOf(key: string, card: Card): Face | null {
     const meta = <span className="fc-meta">{w[2] ? `${w[2]}・` : ''}{unitLabel(unit)}</span>;
     // 「≠中文」的提醒只放卡背：放正面會洩漏答案
     const ff = w[3] && <FalseFriend text={w[3]} className="fc-ff" />;
-    // 重音放卡背：翻面時跟著念法一起看
-    const pitch = <WordPitch w={w} className="fc-acc" />;
+    // 重音放卡背：翻面時跟著念法一起看。全假名的字，線直接畫在大字上，不用再多一列一樣的假名
+    const onWord = isKanaWord(w) && hasPitch(w);
+    const pitchedJp = <span className="fc-jp" lang="ja"><WordPitch w={w} className="on-word" /></span>;
+    const pitch = onWord ? null : <WordPitch w={w} className="fc-acc" />;
     if (card.r >= REVERSE_AFTER) {
-      return { produce: true, say: w[0], useKana: true, front: <><span className="fc-zh big">{w[1]}</span>{meta}</>, back: <>{jp}{pitch}{ff}</> };
+      return {
+        produce: true, say: w[0], useKana: true,
+        front: <><span className="fc-zh big">{w[1]}</span>{meta}</>,
+        back: <>{onWord ? pitchedJp : jp}{pitch}{ff}</>,
+      };
     }
     // 看漢字就懂意思的字（電車、学校）：考意思等於送分，改考念法。正面只放漢字、不放振假名，念法放卡背
     if (!w[3] && meaningFromKanji(w[0], w[1])) {
@@ -80,7 +91,12 @@ function faceOf(key: string, card: Card): Face | null {
         ),
       };
     }
-    return { produce: false, say: w[0], useKana: true, front: jp, back: <><span className="fc-zh">{w[1]}</span>{pitch}{ff}{meta}</> };
+    return {
+      produce: false, say: w[0], useKana: true,
+      front: jp,
+      flippedFront: onWord ? pitchedJp : undefined,
+      back: <><span className="fc-zh">{w[1]}</span>{pitch}{ff}{meta}</>,
+    };
   }
   const num = NUMBER_CARDS.get(key);
   if (num) {
@@ -280,7 +296,7 @@ function Flashcards({ deck, free = false }: { deck: Deck; free?: boolean }) {
         </div>
         <button type="button" className={`fc ${flipped ? 'flipped' : ''}`} onClick={flip} aria-label={flipped ? '卡片背面' : '翻面看答案'}>
           {face.produce && <span className="fc-mode"><Icon name="mic" className="ic-sm" />{face.mode ?? '看中文說日文'}</span>}
-          {face.front}
+          {flipped && face.flippedFront ? face.flippedFront : face.front}
           {flipped ? (
             <span className={face.produce ? 'fc-back answer' : 'fc-back'}>{face.back}</span>
           ) : (

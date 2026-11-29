@@ -32,3 +32,35 @@ export function pitchPattern(reading: string, accent: number) {
   const high = m.map((_, i) => (accent === 1 ? i === 0 : i > 0 && (accent === 0 || i < accent)));
   return { morae: m, high, type: accentType(accent, m.length) };
 }
+
+/** 四種型的白話說明：術語是參考書的叫法，初學者要靠這句才看得懂 */
+export const ACCENT_HELP: Record<AccentType, string> = {
+  平板: '第 1 拍低，後面都高，接助詞也不降',
+  頭高: '第 1 拍高，後面都低',
+  中高: '第 1 拍低，升高之後在字中間降下來',
+  尾高: '字裡跟平板一樣，接助詞時才降下來',
+};
+
+/** 給報讀器的說明：不念原始數字，直接說在哪裡降 */
+export function describeAccent(accent: number, moraCount: number): string {
+  const type = accentType(accent, moraCount);
+  if (type === '平板') return `${type}型，沒有降下`;
+  return `${type}型，第 ${accent} 拍之後降下`;
+}
+
+/**
+ * 平板和尾高在字裡長得一樣，接助詞才分得出來（はなが：鼻 平板不降、花 尾高降下）。
+ * 名詞這類後面常接「が」的詞，畫線時在後面加一個淡色的「が」
+ */
+export const PARTICLE = 'が';
+export function takesParticle(pos?: string): boolean {
+  return /^(名詞|代名詞|數字)/.test(pos ?? '');
+}
+
+/** 「怎麼看高低線」說明卡的例子：每種型一個，都是課程裡有的字（重音從 ACCENTS 取，check-data 會檢查型對不對） */
+export const PITCH_EXAMPLES: { word: string; type: AccentType; say: string; particle?: boolean }[] = [
+  { word: 'ここ', type: '平板', say: 'ここが', particle: true },
+  { word: 'はい', type: '頭高', say: 'はい' },
+  { word: 'あなた', type: '中高', say: 'あなた' },
+  { word: '花[はな]', type: '尾高', say: '花[はな]が', particle: true },
+];
