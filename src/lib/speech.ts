@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { SPEAK_KANJI } from '../data/accents';
 import { BLANK, kana, plain } from './ruby';
 
 /* 瀏覽器內建的日語語音（Web Speech API） */
@@ -44,6 +45,7 @@ const slowRate = () => Math.max(0.4, rate * 0.65);
 
 /**
  * 朗讀日文。useKana=true 時改用假名唸（單字單獨出現時，避免多音字唸錯）。
+ * 例外是 SPEAK_KANJI 裡的單字：假名單獨念會配到別的同音字、念出別的重音（あめ：雨／飴），這些照樣念漢字。
  * slow=true 用慢速唸。回傳的 Promise 在唸完時 resolve。
  */
 export function speak(text: string, useKana = false, slow = false): Promise<boolean> {
@@ -52,7 +54,8 @@ export function speak(text: string, useKana = false, slow = false): Promise<bool
     const synth = window.speechSynthesis;
     synth.cancel();
     const src = text.replaceAll(BLANK, '、').replace(/[→／]/g, '、');
-    const u = new SpeechSynthesisUtterance(useKana ? kana(src) : plain(src));
+    const asKana = useKana && !SPEAK_KANJI.has(text);
+    const u = new SpeechSynthesisUtterance(asKana ? kana(src) : plain(src));
     u.lang = 'ja-JP';
     const v = pickVoice();
     if (v) u.voice = v;

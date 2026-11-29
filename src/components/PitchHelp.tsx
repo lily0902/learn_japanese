@@ -1,6 +1,6 @@
 import { useState, type Ref } from 'react';
 import { ACCENTS } from '../data/accents';
-import { ACCENT_HELP, PITCH_EXAMPLES } from '../lib/pitch';
+import { ACCENT_HELP, MASU_EXAMPLE, PITCH_EXAMPLES } from '../lib/pitch';
 import { kana } from '../lib/ruby';
 import { Icon } from './Icon';
 import { Pitch } from './Pitch';
@@ -45,6 +45,11 @@ export function PitchHelp({ onClose, headingRef }: { onClose: () => void; headin
         ))}
       </ul>
       <p className="ph-foot">淡色的「が」是接在後面的助詞。平板和尾高在字裡長得一樣，接了助詞才分得出來。</p>
+      <p className="ph-foot ph-rule">
+        〜ます 結尾的動詞，一律在「ま」之後降下
+        <Pitch reading={kana(MASU_EXAMPLE)} accent={ACCENTS[MASU_EXAMPLE]} showType={false} className="ph-inline" />
+        ，所以卡片上不另外寫「中高」。
+      </p>
       <aside className="note">
         <Icon name="alert" />
         <p>

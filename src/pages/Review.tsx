@@ -65,10 +65,14 @@ function faceOf(key: string, card: Card): Face | null {
     const pitchedJp = <span className="fc-jp" lang="ja"><WordPitch w={w} className="on-word" /></span>;
     const pitch = onWord ? null : <WordPitch w={w} className="fc-acc" />;
     if (card.r >= REVERSE_AFTER) {
+      // 看中文說日文：動詞的詞性寫著辭書形「動詞Ⅱ（決める）」，放正面等於給答案。正面只寫「動詞Ⅱ」，辭書形翻面才看
+      const hint = w[2]?.replace(/（.*?）/g, '');
+      const dict = w[2]?.match(/（(.*?)）/)?.[1];
+      const frontMeta = <span className="fc-meta">{hint ? `${hint}・` : ''}{unitLabel(unit)}</span>;
       return {
         produce: true, say: w[0], useKana: true,
-        front: <><span className="fc-zh big">{w[1]}</span>{meta}</>,
-        back: <>{onWord ? pitchedJp : jp}{pitch}{ff}</>,
+        front: <><span className="fc-zh big">{w[1]}</span>{frontMeta}</>,
+        back: <>{onWord ? pitchedJp : jp}{pitch}{ff}{dict && <span className="fc-meta" lang="ja">辭書形：{dict}</span>}</>,
       };
     }
     // 看漢字就懂意思的字（電車、学校）：考意思等於送分，改考念法。正面只放漢字、不放振假名，念法放卡背

@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 import { ACCENTS } from '../data/accents';
 import type { Vocab } from '../data/types';
-import { ACCENT_HELP, describeAccent, PARTICLE, pitchPattern, takesParticle } from '../lib/pitch';
+import { ACCENT_HELP, describeAccent, isMasuForm, PARTICLE, pitchPattern, takesParticle } from '../lib/pitch';
 import { kana, plain } from '../lib/ruby';
 import { cx } from './Misc';
 
@@ -10,10 +10,12 @@ import { cx } from './Misc';
  * 跟參考書的標法一樣，旁邊註明平板・頭高・中高・尾高。
  * particle：平板和尾高後面多畫一個淡色的「が」，接助詞時降不降才看得出來
  */
-export function Pitch({ reading, accent, particle = false, className }: {
+export function Pitch({ reading, accent, particle = false, showType = true, className }: {
   reading: string;
   accent: number;
   particle?: boolean;
+  /** 旁邊寫不寫「中高」這類標籤（報讀文字照樣會說） */
+  showType?: boolean;
   className?: string;
 }) {
   const { morae, high, type } = pitchPattern(reading, accent);
@@ -41,7 +43,7 @@ export function Pitch({ reading, accent, particle = false, className }: {
           <span className={cx('pm', 'pm-particle', type === '平板' && 'hi', type === '平板' && !high[last] && 'rise')}>{PARTICLE}</span>
         )}
       </span>
-      <span className="pitch-type" aria-hidden="true" title={ACCENT_HELP[type]}>{type}</span>
+      {showType && <span className="pitch-type" aria-hidden="true" title={ACCENT_HELP[type]}>{type}</span>}
     </span>
   );
 }
@@ -60,5 +62,14 @@ export function isKanaWord(w: Vocab): boolean {
 export function WordPitch({ w, className }: { w: Vocab; className?: string }) {
   const accent = ACCENTS[w[0]];
   if (accent === undefined) return null;
-  return <Pitch reading={kana(w[0]).replace(/\*\*/g, '')} accent={accent} particle={takesParticle(w[2])} className={className} />;
+  const reading = kana(w[0]).replace(/\*\*/g, '');
+  return (
+    <Pitch
+      reading={reading}
+      accent={accent}
+      particle={takesParticle(w[2])}
+      showType={!isMasuForm(reading, w[2])}
+      className={className}
+    />
+  );
 }

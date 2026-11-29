@@ -13,8 +13,8 @@ import { EXAMS, getUnit, LESSONS, NUMBER_CARDS, numberKey, PREP, TOPICS, unitLab
 import { numberCards } from '../src/data/numberCards';
 import type { ContentUpdate, Unit } from '../src/data/types';
 import { today } from '../src/lib/date';
-import { ACCENTS } from '../src/data/accents';
-import { accentType, describeAccent, morae, PITCH_EXAMPLES, pitchPattern, takesParticle } from '../src/lib/pitch';
+import { ACCENTS, SPEAK_KANJI } from '../src/data/accents';
+import { accentType, describeAccent, isMasuForm, MASU_EXAMPLE, morae, PITCH_EXAMPLES, pitchPattern, takesParticle } from '../src/lib/pitch';
 import { drawSounds, SOUND_SIZE, soundVariants } from '../src/quiz/soundDrill';
 import { judgeAnswer, kanaDiff, matchAnswer, matchDigits, meaningFromKanji, normalize, romaToKana, toShinjitai } from '../src/lib/kana';
 import {
@@ -407,6 +407,15 @@ for (const [reading, accent, want, type] of [
     err('重音', `報讀說明不對：${describeAccent(3, 4)}／${describeAccent(0, 3)}`);
   }
   if (!takesParticle('名詞') || takesParticle('指示詞') || takesParticle(undefined)) err('重音', '淡色「が」該接的詞性判斷錯了');
+  // 說明卡講「〜ます 一律在ま之後降下」用的例子
+  const masu = ACCENTS[MASU_EXAMPLE];
+  if (masu !== morae(kana(MASU_EXAMPLE)).length - 1) err('重音', `〜ます 規則的例子「${MASU_EXAMPLE}」不是在「ま」降下（${masu}）`);
+  if (!isMasuForm('たべます', '動詞Ⅱ（食べる）') || isMasuForm('ます', '名詞') || isMasuForm('たべる', '動詞Ⅱ')) err('重音', '〜ます 形的判斷錯了');
+  // 朗讀改念漢字的字：要在單字表裡、而且有漢字
+  for (const jp of SPEAK_KANJI) {
+    if (!vocab.has(jp)) err('重音', `SPEAK_KANJI 的「${jp}」不在單字表裡`);
+    else if (kana(jp) === plain(jp)) err('重音', `SPEAK_KANJI 的「${jp}」沒有漢字`);
+  }
 }
 
 // ---- 每天的複習上限 ----

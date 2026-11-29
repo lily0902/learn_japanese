@@ -671,13 +671,35 @@ def classify(word: str, reading: str) -> Result:
     return r
 
 
+def speak_as_kanji(word: str, reading: str, accent: int) -> bool:
+    """
+    網站把單字念成假名，避免「何」這種多音字念錯。但假名單獨念的時候，語音可能配到別的同音字，
+    念出別的重音（あめ：雨 頭高／飴 平板），跟畫的高低線對不上。
+    假名單獨查不到這個重音、而漢字本身的讀音和重音都對得上的，朗讀改念漢字。
+    假名被拆成好幾段（がくせい → が＋くせい）也可能念錯，但只有一個字的漢字（下、前、二）本身有好幾種念法，
+    這種只在真的配到同音字時才改
+    """
+    if KANA_ONLY.fullmatch(word) or word.startswith('〜'):
+        return False
+    by_kana = tagger.nbestToNodeList(reading, 1)[0]
+    kana_acc = accents_of(feat(by_kana[0], 'aType')) if len(by_kana) == 1 else []
+    if accent in kana_acc:
+        return False
+    # 真的配到別的同音字：假名單獨是一個詞、而且有自己的重音（あめ → 飴）。配到助詞（に、は）不算
+    homophone = len(by_kana) == 1 and bool(kana_acc)
+    if not homophone and len(word) < 2:
+        return False
+    by_kanji = tagger.nbestToNodeList(word, 1)[0]
+    return len(by_kanji) == 1 and kana_of(by_kanji) == reading and accent in accents_of(feat(by_kanji[0], 'aType'))
+
+
 def main():
     words = json.loads(WORDS.read_text(encoding='utf-8'))
     # 測試用：python lookup.py 10 只查前 10 個，而且不寫進網站
     limit = int(sys.argv[1]) if len(sys.argv) > 1 else None
     if limit:
         words = words[:limit]
-    rows, accents = [], {}
+    rows, accents, speak_kanji = [], {}, []
     for n, w in enumerate(words, 1):
         if n % 50 == 0:
             print(f'{n}/{len(words)}', file=sys.stderr)
@@ -685,6 +707,8 @@ def main():
         rows.append([*r.cells(w['word'], w['reading']), '、'.join(w['units'])])
         if r.accent is not None:
             accents[w['jp']] = r.accent
+            if speak_as_kanji(w['word'], w['reading'], r.accent):
+                speak_kanji.append(w['jp'])
         CACHE.write_text(json.dumps(cache, ensure_ascii=False), encoding='utf-8')
 
     with REPORT.open('w', encoding='utf-8-sig', newline='') as f:
@@ -707,9 +731,16 @@ def main():
         ' * 其他的列在 scripts/accent/accent-report.csv 等人工確認。\n'
         ' * key 是單字（Vocab 第一欄），值是重音核的位置：0 = 平板，n = 第 n 拍之後下降。\n'
         ' */\n'
-        f'export const ACCENTS: Record<string, number> = {{\n{entries}\n}};\n',
+        f'export const ACCENTS: Record<string, number> = {{\n{entries}\n}};\n'
+        '\n'
+        '/**\n'
+        ' * 朗讀時改念漢字的字：單字平常念假名（避免「何」這種多音字念錯），但這些字的假名單獨念，\n'
+        ' * 會配到別的同音字、念出別的重音（あめ：雨 頭高／飴 平板）。漢字本身的讀音和重音都對得上\n'
+        ' */\n'
+        f'export const SPEAK_KANJI: ReadonlySet<string> = new Set({json.dumps(speak_kanji, ensure_ascii=False)});\n',
         encoding='utf-8',
     )
+    print(f'朗讀改念漢字：{"、".join(speak_kanji) or "無"}')
 
 
 if __name__ == '__main__':

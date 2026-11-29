@@ -517,8 +517,18 @@ body.no-furi .vcard.show .v-jp rt { visibility: visible; }
 .fc-acc { justify-content: center; font-size: 18px; }
 .fc-reading.pitch { justify-content: center; }
 .fc-reading .pitch-type { font-size: 13px; }
-/* 讀音被遮住時，高低線也一起藏起來：上面寫的就是念法（全假名的字讀音本來就看得到，線畫在標題字上，照常顯示） */
-.kana-cover .vcard:not(.show) .v-acc, body.no-furi .vcard:not(.show) .v-acc { visibility: hidden; }
+/*
+ * 讀音被遮住時，重音列也遮起來：上面寫的就是念法（全假名的字讀音本來就看得到，線畫在標題字上，照常顯示）。
+ * 遮住讀音：跟振假名一樣變成模糊的影子，看得出那裡藏了東西，不會留下一段空白；整站關掉振假名：跟振假名一樣完全藏起來
+ */
+.kana-cover .vcard:not(.show) .v-acc :is(.pitch-kana, .pm-particle) {
+  color: transparent; text-shadow: 0 0 4px var(--ink-2); user-select: none;
+  transition: color var(--dur), text-shadow var(--dur);
+}
+/* 偽元素不能放進 :is()，分開寫 */
+.kana-cover .vcard:not(.show) .v-acc .pm::before,
+.kana-cover .vcard:not(.show) .v-acc .pitch-type { visibility: hidden; }
+body.no-furi .vcard:not(.show) .v-acc { visibility: hidden; }
 
 /* 「怎麼看高低線」：單字頁提示下面的說明卡，四種型各一個例子 */
 .hint .hint-link { padding: 0; }
@@ -540,6 +550,7 @@ body.no-furi .vcard.show .v-jp rt { visibility: visible; }
 .ph-pitch .pitch-type { display: none; }
 .ph-desc { grid-column: 1 / -1; font-size: 14px; color: var(--ink-2); }
 .ph-desc b { color: var(--ai); margin-right: 6px; }
+.ph-inline { font-size: 17px; margin: 0 4px; color: var(--ink); }
 /* 遮住中文：字變透明、只留模糊的陰影。不用 filter: blur，不然鍵盤的 focus 外框也會一起糊掉 */
 .zh-cover .v-zh, .zh-cover .ex-zh, .zh-cover .bubble .b-zh {
   color: transparent; text-shadow: 0 0 7px var(--ink-2); user-select: none; cursor: pointer;

@@ -57,6 +57,16 @@ export function takesParticle(pos?: string): boolean {
   return /^(名詞|代名詞|數字)/.test(pos ?? '');
 }
 
+/**
+ * 〜ます／〜ません／〜ました 的動詞：重音一律在「ま」（〜ません 在「せ」），全部都是中高。
+ * 每張卡都寫「中高」沒有資訊量，卡片上不標型，改在說明卡裡講一次規則
+ */
+export function isMasuForm(reading: string, pos?: string): boolean {
+  return /^動詞/.test(pos ?? '') && /(ます|ません|ました)$/.test(reading);
+}
+/** 說明卡裡講〜ます 規則用的例子（check-data 會檢查它真的在「ま」降下） */
+export const MASU_EXAMPLE = '食[た]べます';
+
 /** 「怎麼看高低線」說明卡的例子：每種型一個，都是課程裡有的字（重音從 ACCENTS 取，check-data 會檢查型對不對） */
 export const PITCH_EXAMPLES: { word: string; type: AccentType; say: string; particle?: boolean }[] = [
   { word: 'ここ', type: '平板', say: 'ここが', particle: true },
