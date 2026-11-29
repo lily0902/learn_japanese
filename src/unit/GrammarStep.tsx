@@ -83,8 +83,9 @@ function GrammarCard({ g, i, fresh }: { g: GrammarPoint; i: number; fresh: boole
       <header className="g-head">
         <span className="g-label">文法 {i + 1}</span>
         {fresh && <span className="new-tag">更新</span>}
-        <Jp as="h3" text={g.t} />
+        <Jp as="h3" text={g.t} ja={false} />
         <p className="g-mean">{g.m}</p>
+        {g.jt && <p className="g-jt">日文叫「<Jp text={g.jt} />」</p>}
       </header>
       <div className="g-body">
         <div className="formula">

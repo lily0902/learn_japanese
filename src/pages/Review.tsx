@@ -111,10 +111,16 @@ function faceOf(key: string, card: Card): Face | null {
     front: (
       <>
         <span className="fc-prompt">{sen.zh}</span>
-        <span className="fc-meta">文法 <Jp text={sen.g.t} />・{unitLabel(sen.unit)}</span>
+        {/* 文法標題放卡背：放正面常常等於給答案（預備課的標題就是招呼語本身） */}
+        <span className="fc-meta">{unitLabel(sen.unit)}</span>
       </>
     ),
-    back: <Jp className="fc-sentence" text={sen.jp} />,
+    back: (
+      <>
+        <Jp className="fc-sentence" text={sen.jp} />
+        <span className="fc-meta">文法 <Jp text={sen.g.t} ja={false} /></span>
+      </>
+    ),
   };
 }
 

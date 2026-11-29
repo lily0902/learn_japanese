@@ -128,8 +128,15 @@ img, svg { display: block; }
 [hidden] { display: none !important; }
 
 .jp, [lang="ja"] { font-family: var(--font-ja); font-weight: 600; }
+/* 日文斷行：小字假名（ゃ・っ）不放行首，盡量斷在詞語之間（いってらっし／ゃい → いってらっしゃい 整個換行） */
+[lang="ja"] { line-break: strict; word-break: auto-phrase; overflow-wrap: break-word; }
+/* 中文說明裡夾的日文：換日文字體，但不加粗，不然一段裡到處是粗字 */
+.ja-frag { font-weight: inherit; }
 ruby { ruby-position: over; }
-rt { font-family: var(--font-ja); font-size: .52em; font-weight: 400; color: var(--ink-2); letter-spacing: 0; }
+/* 振假名最少 11px：再小，濁音點（゛゜）和小字（っ・ゃ）就分不清楚了 */
+rt { font-family: var(--font-ja); font-size: max(.52em, 11px); font-weight: 400; color: var(--ink-2); letter-spacing: 0; }
+.who rt, .cast rt { font-size: max(.52em, 9px); }
+.furi-toggle rt { font-size: .52em; }
 body.no-furi rt { visibility: hidden; }
 
 mark { background: linear-gradient(transparent 55%, var(--marker) 55%); color: inherit; padding: 0 .1em; }
@@ -355,10 +362,9 @@ main:focus, main:focus-visible { outline: none; }
 .toc-title .jp { font-size: 19px; display: block; line-height: 1.9; }
 .toc-title .zh { font-size: 14px; color: var(--ink-2); display: block; }
 .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
-.tag {
-  font-size: 12px; padding: 2px 8px; border-radius: 6px; background: var(--ai-soft); color: var(--ai);
-  font-family: var(--font-ja); font-weight: 600;
-}
+.tag { font-size: 12px; padding: 2px 8px; border-radius: 6px; background: var(--ai-soft); color: var(--ai); font-weight: 600; }
+/* 目錄的文法標籤很小，不放讀音 */
+.tag rt { display: none; }
 .dots { display: flex; gap: 4px; }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
 .dot.on { background: var(--ok); }
@@ -488,6 +494,7 @@ body.no-furi .vcard.show .v-jp rt { visibility: visible; }
 .g-label { display: inline-block; font-size: 12px; font-weight: 700; color: var(--on-shu); background: var(--shu); padding: 2px 10px; border-radius: 6px; letter-spacing: .06em; }
 .g-head h3 { font-family: var(--font-ja); font-weight: 600; font-size: clamp(22px, 4.6vw, 28px); margin-top: 8px; line-height: 1.7; }
 .g-mean { color: var(--ink-2); font-weight: 500; }
+.g-jt { margin-top: 2px; font-size: 14px; color: var(--ink-2); }
 .g-body { padding: 16px 20px 20px; display: grid; gap: 16px; }
 .formula {
   border: 2px solid var(--ai); border-radius: var(--r); padding: 12px 14px; background: var(--ai-soft);

@@ -68,7 +68,7 @@ function walkUnit(u: Unit) {
 
   u.grammar.forEach((g, gi) => {
     const w = at(`文法${gi + 1}`);
-    [g.t, g.f, ...g.d, ...g.ex.map((e) => e[0]), g.n ?? '', g.c?.q ?? '', ...(g.c?.o ?? [])].forEach((s) => checkText(w, s));
+    [g.t, g.jt ?? '', g.f, ...g.d, ...g.ex.map((e) => e[0]), g.n ?? '', g.c?.q ?? '', ...(g.c?.o ?? [])].forEach((s) => checkText(w, s));
     [g.f, ...g.d, g.n ?? '', g.c?.q ?? ''].forEach((s) => collectZhRuby(w, s));
     if (g.ex.length < 2) warnings.push(`${w} 例句少於 2 句`);
     if (g.c && g.c.o.length < 2) err(w, '小試身手選項不足');

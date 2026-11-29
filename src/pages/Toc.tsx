@@ -4,7 +4,6 @@ import { Jp } from '../components/Jp';
 import { Hanko } from '../components/Misc';
 import { EXAMS, examRange, LESSONS, PREP } from '../data';
 import type { Exam, Unit } from '../data/types';
-import { plain } from '../lib/ruby';
 import { savedScroll, useRememberScroll } from '../lib/scroll';
 import { examMinutes, examTotal } from '../quiz/exam';
 import { examProgress, isUnitDone, nextUnit, unitProgress } from '../state/selectors';
@@ -33,7 +32,7 @@ function TocItem({ unit, s, isNext }: { unit: Unit; s: AppState; isNext: boolean
           <Jp text={unit.title} className="jp" />
           <span className="zh">{unit.zh}</span>
           <span className="tags">
-            {unit.grammar.map((g) => <span className="tag" lang="ja" key={g.t}>{plain(g.t)}</span>)}
+            {unit.grammar.map((g) => <Jp key={g.t} className="tag" text={g.t} ja={false} />)}
           </span>
         </span>
         <span className="toc-status">

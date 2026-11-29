@@ -198,7 +198,7 @@ export default function IndexPage() {
           {list.map((e) => (
             <li key={`${e.unitId ?? e.topic!.id}-${e.jp}-${e.zh}`}>
               <div className="idx-main">
-                <Jp as="p" className="idx-jp" text={e.jp} />
+                <Jp as="p" className="idx-jp" text={e.jp} ja={current !== 'grammar'} />
                 <p className="idx-zh">{e.zh}{e.pos && <span className="muted">・{e.pos}</span>}</p>
                 {e.ff && <FalseFriend text={e.ff} className="idx-ff" />}
               </div>

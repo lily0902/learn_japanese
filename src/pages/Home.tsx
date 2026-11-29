@@ -169,7 +169,7 @@ export default function Home() {
       />
     );
   } else {
-    task1 = <Task n={1} done title="30 課全部完成了！" sub="おめでとう！接下來用單字卡和錯題本維持記憶。" />;
+    task1 = <Task n={1} done title={`${UNITS.length} 課全部完成了！`} sub="おめでとう！接下來用單字卡和錯題本維持記憶。" />;
   }
 
   let task2: ReactNode;

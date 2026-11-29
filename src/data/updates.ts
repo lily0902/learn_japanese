@@ -24,4 +24,5 @@ export const UPDATES: ContentUpdate[] = [
   { id: 15, date: '2026-11-29', unit: 22, step: 'vocab', text: '「約束」標出跟中文意思不一樣（≠中文）', at: ['約束[やくそく]'] },
   { id: 16, date: '2026-11-29', unit: 28, step: 'vocab', text: '「留守」「丈夫」標出跟中文意思不一樣（≠中文）', at: ['留守[るす]', '丈夫[じょうぶ]'] },
   { id: 17, date: '2026-11-29', unit: 29, step: 'vocab', text: '「娘」標出跟中文意思不一樣（≠中文）', at: ['娘[むすめ]'] },
+  { id: 18, date: '2026-11-29', unit: 26, step: 'grammar', text: '補上跟中文「給」的比較：あげる・くれる 要看東西往哪裡移動', at: ['あげる・くれる・もらう'] },
 ];

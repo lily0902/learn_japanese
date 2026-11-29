@@ -15,8 +15,10 @@ import type { StepKey } from '../state/types';
 export type Vocab = [jp: string, zh: string, pos?: string, ff?: string];
 
 export interface GrammarPoint {
-  /** 句型標題 */
+  /** 句型標題：日文要標讀音（沒標讀音的漢字會用中文字體顯示，例如「名詞」「動詞」這種說明用的詞） */
   t: string;
+  /** 標題是中文的文法術語時，日文怎麼說：辞書形[じしょけい] */
+  jt?: string;
   /** 意思 */
   m: string;
   /** 接續公式 */
