@@ -25,7 +25,9 @@ import { drawExam, examTotal, grammarPool, GRAMMAR_PER_UNIT, VOCAB_PER_UNIT } fr
 import { DRILL_DIRS, DRILL_KINDS, DRILL_SIZE, drawDrill } from '../src/quiz/numberDrill';
 import { BACKFILL_PER_DAY, backfillWordCards } from '../src/state/actions';
 import { emptyState, mergeStates, normalizeState } from '../src/state/merge';
-import { dueNumberKeys, needsReminder, numberCardPlan, numberContrasts, NUMBER_PER_DAY } from '../src/state/selectors';
+import {
+  DAILY_CAP, deckLoad, dueNumberKeys, needsReminder, numberCardPlan, numberContrasts, NUMBER_PER_DAY, todayKeys,
+} from '../src/state/selectors';
 import { getState, setState } from '../src/state/store';
 import { STEPS } from '../src/state/types';
 
@@ -375,6 +377,20 @@ for (const c of numberCards) {
   }
 }
 if (!numberCards[0].show.endsWith('日') || !numberCards[15].show.endsWith('歳')) err('數字卡', '順序應該是日期 → 年齡 → 其他');
+
+// ---- 每天的複習上限 ----
+{
+  const s = emptyState();
+  const keys = [...WORDS.keys()].slice(0, 80);
+  // 80 張到期（越前面越早到期），其中 10 張今天已經複習過、排到明天
+  keys.forEach((k, i) => { s.srs[k] = { ...newCard(), due: `2026-01-${String((i % 28) + 1).padStart(2, '0')}` }; });
+  keys.slice(70).forEach((k) => { s.srs[k] = { ...newCard(), due: '2999-01-01', t: Date.now(), r: 1, i: 1 }; });
+  const now = todayKeys(s, 'word');
+  if (now.length !== DAILY_CAP.word - 10) err('複習上限', `今天應該排 ${DAILY_CAP.word - 10} 張（上限扣掉已複習的），現在是 ${now.length} 張`);
+  if (now.some((k) => s.srs[k].due > s.srs[now[now.length - 1]].due)) err('複習上限', '應該從最早到期的開始排');
+  const load = deckLoad(s, 'word');
+  if (load.due !== 70 || load.later !== 70 - now.length) err('複習上限', `到期 ${load.due}、留到之後 ${load.later} 不對`);
+}
 {
   const s = emptyState();
   if (numberCardPlan(s).length) err('數字卡', '沒學過任何一課就不該有卡');

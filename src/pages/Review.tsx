@@ -12,7 +12,7 @@ import { speak } from '../lib/speech';
 import { intervalLabel, nextInterval, newCard, type Card, type Grade } from '../lib/srs';
 import { gradeWord, markReviewDone } from '../state/actions';
 import {
-  dueKeys, dueNumberKeys, dueSentenceKeys, learnedCount, numberContrasts, numberCount, sentenceCount, wrongIds,
+  DAILY_CAP, deckLoad, learnedCount, numberContrasts, numberCount, sentenceCount, todayKeys, wrongIds,
 } from '../state/selectors';
 import { getState, useAppState } from '../state/store';
 import { Quiz } from '../quiz/Quiz';
@@ -150,9 +150,8 @@ const DECK_COUNT = { word: learnedCount, sentence: sentenceCount, number: number
 function Flashcards({ deck, free = false }: { deck: Deck; free?: boolean }) {
   const [queue, setQueue] = useState<string[]>(() => {
     const s = getState();
-    if (deck === 'sentence') return shuffle(dueSentenceKeys(s));
-    if (deck === 'number') return shuffle(dueNumberKeys(s));
-    return free ? shuffle(Object.keys(s.srs).filter((k) => WORDS.has(k))).slice(0, 20) : shuffle(dueKeys(s));
+    if (free) return shuffle(Object.keys(s.srs).filter((k) => WORDS.has(k))).slice(0, 20);
+    return shuffle(todayKeys(s, deck));
   });
   const [total] = useState(queue.length);
   const [doneN, setDoneN] = useState(0);
@@ -195,11 +194,12 @@ function Flashcards({ deck, free = false }: { deck: Deck; free?: boolean }) {
   if (total === 0) {
     const s = getState();
     const hasAny = DECK_COUNT[deck](s) > 0;
+    const later = free ? 0 : deckLoad(s, deck).later;
     return (
       <>
         <Crumbs />
         <div className="card empty">
-          <p>{hasAny ? copy.empty : copy.none}</p>
+          <p>{later > 0 ? `今天的份已經複習完了，剩下的 ${later} ${deck === 'sentence' ? '句' : '張'}留到明天。` : hasAny ? copy.empty : copy.none}</p>
           <div className="btn-row center"><Link className="btn primary" to="/">回到今日任務</Link></div>
         </div>
       </>
@@ -291,13 +291,20 @@ function WrongBook() {
   );
 }
 
+/** 到期的卡超過每天上限時，說明剩下的排到之後 */
+function Later({ n, cap, unit }: { n: number; cap: number; unit: string }) {
+  if (n <= 0) return null;
+  return <p className="card-sub later">另外 {n} {unit}留到明天以後：每天最多 {cap} {unit}，堆起來的會從最早到期的慢慢消化。</p>;
+}
+
 function Overview() {
   const s = useAppState();
-  const due = dueKeys(s).length;
+  const w = deckLoad(s, 'word');
+  const sen = deckLoad(s, 'sentence');
+  const num = deckLoad(s, 'number');
+  const [due, sDue, nDue] = [w.now, sen.now, num.now];
   const learned = learnedCount(s);
-  const sDue = dueSentenceKeys(s).length;
   const sLearned = sentenceCount(s);
-  const nDue = dueNumberKeys(s).length;
   const nLearned = numberCount(s);
   const wrongN = wrongIds(s).length;
   // 只有第一個該做的用主要按鈕，照每天的順序：單字卡 → 例句卡 → 數字卡 → 錯題本（數字練習是選做）
@@ -311,6 +318,7 @@ function Overview() {
         <section className="card">
           <h2><Icon name="layers" />單字卡</h2>
           <p className="big-num">{due}<small>張到期</small></p>
+          <Later n={w.later} cap={DAILY_CAP.word} unit="張" />
           <p className="card-sub">已學過 {learned} 個單字。看漢字就懂意思的字（像「電車」）會改問怎麼念；記得兩次以上的，會改成看中文想日文。</p>
           {!learned && <p className="card-sub">完成任何一課的「單字」步驟後，單字就會加入這裡。</p>}
           <div className="btn-row">
@@ -321,6 +329,7 @@ function Overview() {
         <section className="card">
           <h2><Icon name="mic" />例句卡</h2>
           <p className="big-num">{sDue}<small>句到期</small></p>
+          <Later n={sen.later} cap={DAILY_CAP.sentence} unit="句" />
           <p className="card-sub">已加入 {sLearned} 句。看中文說出整句日文，同時複習文法和口說。</p>
           {!sLearned && <p className="card-sub">讀完任何一課的「文法」步驟後，每個文法點會挑一句例句加入這裡。</p>}
           <div className="btn-row">
@@ -330,6 +339,7 @@ function Overview() {
         <section className="card">
           <h2><Icon name="target" />數字卡</h2>
           <p className="big-num">{nDue}<small>張到期</small></p>
+          <Later n={num.later} cap={DAILY_CAP.number} unit="張" />
           <p className="card-sub">已加入 {nLearned} 張。日期、年齡、量詞的特殊念法，看到數字就說出來，翻面再對照容易搞混的念法。</p>
           {!nLearned && <p className="card-sub">讀完預備課 2 的「文法」步驟後，特殊念法會每天幾張慢慢加入這裡。</p>}
           <div className="btn-row">

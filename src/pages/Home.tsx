@@ -9,7 +9,7 @@ import { addDays, formatLong, formatMonthDay, today, weekday } from '../lib/date
 import { examMinutes, examTotal } from '../quiz/exam';
 import { markUpdateSeen, skipExam } from '../state/actions';
 import {
-  activeDays, dueKeys, dueNumberKeys, dueSentenceKeys, isUnitDone, learnedCount, nextUnit, numberCount, pendingExam,
+  activeDays, deckLoad, isUnitDone, learnedCount, nextUnit, numberCount, pendingExam,
   sentenceCount, stepsDone, streak, unitsDoneOn, unseenUpdates, wrongIds,
 } from '../state/selectors';
 import { useAppState } from '../state/store';
@@ -90,11 +90,13 @@ export default function Home() {
   const s = useAppState();
   const nu = nextUnit(s);
   const exam = pendingExam(s);
-  const due = dueKeys(s).length;
+  // 到期的卡超過每天上限時，今天只排上限內的份量，其他留到之後
+  const w = deckLoad(s, 'word');
+  const sen = deckLoad(s, 'sentence');
+  const num = deckLoad(s, 'number');
+  const [due, sDue, nDue] = [w.now, sen.now, num.now];
   const learned = learnedCount(s);
-  const sDue = dueSentenceKeys(s).length;
   const sLearned = sentenceCount(s);
-  const nDue = dueNumberKeys(s).length;
   const nLearned = numberCount(s);
   const wrongN = wrongIds(s).length;
   const updates = unseenUpdates(s);
@@ -134,6 +136,13 @@ export default function Home() {
   const examAction = exam && (
     <Link className={btn(1)} to={`/exam/${exam.id}`}>開始測驗<Icon name="arrowRight" /></Link>
   );
+
+  // 今天大約要花多久：課（或綜合測驗）＋三種卡片，跟各任務顯示的分鐘數一致
+  const minutes = (n: number, sec: number) => (n > 0 ? Math.max(1, Math.ceil((n * sec) / 60)) : 0);
+  const [wordMin, senMin, numMin] = [minutes(due, 8), minutes(sDue, 20), minutes(nDue, 8)];
+  const lessonMin = exam ? examMinutes(exam) : doneToday.length === 0 && nu ? 30 : 0;
+  const reviewMin = wordMin + senMin + numMin;
+  const laterNote = (n: number, unit: string) => (n > 0 ? `・另外 ${n} ${unit}留到明天以後` : '');
 
   let task1: ReactNode;
   if (doneToday.length > 0 && exam) {
@@ -180,12 +189,19 @@ export default function Home() {
       <Task
         n={2}
         title={`複習 ${due} 張到期的單字卡`}
-        sub={`大約 ${Math.max(1, Math.ceil((due * 8) / 60))} 分鐘`}
+        sub={`大約 ${wordMin} 分鐘${laterNote(w.later, '張')}`}
         action={<Link className={btn(2)} to="/review/cards">開始複習<Icon name="arrowRight" /></Link>}
       />
     );
   } else {
-    task2 = <Task n={2} done title="單字卡複習完成" sub={reviewedToday ? '今天的份已經複習完了！' : '今天沒有到期的卡片。'} />;
+    task2 = (
+      <Task
+        n={2}
+        done
+        title="單字卡複習完成"
+        sub={w.later > 0 ? `今天的份完成了，剩下的 ${w.later} 張明天以後再複習。` : reviewedToday ? '今天的份已經複習完了！' : '今天沒有到期的卡片。'}
+      />
+    );
   }
 
   // 例句卡：讀完第一課的文法後才出現
@@ -195,12 +211,12 @@ export default function Home() {
       <Task
         n={3}
         title={`說出 ${sDue} 句到期的例句`}
-        sub={`看中文說日文・大約 ${Math.max(1, Math.ceil((sDue * 20) / 60))} 分鐘`}
+        sub={`看中文說日文・大約 ${senMin} 分鐘${laterNote(sen.later, '句')}`}
         action={<Link className={btn(3)} to="/review/sentences">開始說說看<Icon name="arrowRight" /></Link>}
       />
     );
   } else if (sLearned > 0) {
-    task3 = <Task n={3} done title="例句卡複習完成" sub="今天沒有要說的例句了。" />;
+    task3 = <Task n={3} done title="例句卡複習完成" sub={sen.later > 0 ? `今天的份完成了，剩下的 ${sen.later} 句明天以後再說。` : '今天沒有要說的例句了。'} />;
   }
 
   // 數字卡：讀完預備課 2 的文法後才出現
@@ -211,12 +227,12 @@ export default function Home() {
       <Task
         n={taskN}
         title={`說出 ${nDue} 張到期的數字卡`}
-        sub={`看數字說念法・大約 ${Math.max(1, Math.ceil((nDue * 8) / 60))} 分鐘`}
+        sub={`看數字說念法・大約 ${numMin} 分鐘${laterNote(num.later, '張')}`}
         action={<Link className={btn(4)} to="/review/number-cards">開始說說看<Icon name="arrowRight" /></Link>}
       />
     );
   } else if (nLearned > 0) {
-    task4 = <Task n={taskN} done title="數字卡複習完成" sub="今天沒有到期的數字卡。" />;
+    task4 = <Task n={taskN} done title="數字卡複習完成" sub={num.later > 0 ? `今天的份完成了，剩下的 ${num.later} 張明天以後再複習。` : '今天沒有到期的數字卡。'} />;
   }
 
   return (
@@ -246,6 +262,12 @@ export default function Home() {
           <div>
             <h2>今日任務</h2>
             {allDone && <p className="today-done">今天的份都完成了，月曆上也蓋好章了。明天見！</p>}
+            {!allDone && lessonMin + reviewMin > 0 && (
+              <p className="today-est">
+                今天大約 {lessonMin + reviewMin} 分鐘
+                {lessonMin > 0 && reviewMin > 0 && `：${exam ? '綜合測驗' : '一課'} ${lessonMin} 分鐘＋複習 ${reviewMin} 分鐘`}
+              </p>
+            )}
           </div>
           {allDone && <Hanko animate label="今天的任務都完成了">学</Hanko>}
         </div>

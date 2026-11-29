@@ -3,7 +3,7 @@ import { Link, Outlet, useLocation } from 'react-router-dom';
 import { OWN_SCROLL } from '../lib/scroll';
 import { setSpeechRate, stopSpeaking } from '../lib/speech';
 import { setSetting } from '../state/actions';
-import { dueKeys, dueNumberKeys, dueSentenceKeys } from '../state/selectors';
+import { todayKeys } from '../state/selectors';
 import { useAppState } from '../state/store';
 import { useSyncInfo, type SyncStatus } from '../state/sync';
 import { Icon, type IconName } from './Icon';
@@ -33,7 +33,8 @@ export function Layout() {
   const sync = useSyncInfo();
   const { pathname } = useLocation();
   const mainRef = useRef<HTMLElement>(null);
-  const due = dueKeys(state).length + dueSentenceKeys(state).length + dueNumberKeys(state).length;
+  // 「複習」的數字跟首頁一致：今天要做的份量（每天有上限），不是所有堆著的卡
+  const due = todayKeys(state, 'word').length + todayKeys(state, 'sentence').length + todayKeys(state, 'number').length;
   const { furi, theme, rate } = state.settings;
 
   useEffect(() => { document.body.classList.toggle('no-furi', !furi); }, [furi]);

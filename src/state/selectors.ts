@@ -32,6 +32,39 @@ export function dueNumberKeys(s: AppState): string[] {
 
 export const numberCount = (s: AppState) => Object.keys(s.srs).filter((k) => NUMBER_CARDS.has(k)).length;
 
+/**
+ * 每天最多複習幾張：幾天沒上線、到期的卡堆起來時，一天的份量不會失控（大約 15 分鐘）。
+ * 超過的不改排程，只是今天先不出，明天以後還是到期，會從最早到期的開始出。
+ */
+export const DAILY_CAP = { word: 50, sentence: 15, number: 20 } as const;
+export type Deck = keyof typeof DAILY_CAP;
+
+const DECK_DUE: Record<Deck, (s: AppState) => string[]> = { word: dueKeys, sentence: dueSentenceKeys, number: dueNumberKeys };
+const DECK_HAS: Record<Deck, (k: string) => boolean> = {
+  word: (k) => WORDS.has(k),
+  sentence: (k) => SENTENCES.has(k),
+  number: (k) => NUMBER_CARDS.has(k),
+};
+
+/** 今天已經複習過幾張（卡片的 t 是最後一次評分的時間） */
+const reviewedToday = (s: AppState, deck: Deck) => {
+  const t = today();
+  return Object.entries(s.srs).filter(([k, c]) => DECK_HAS[deck](k) && c.t > 0 && dayStr(new Date(c.t)) === t).length;
+};
+
+/** 今天要複習的卡：最早到期的優先，扣掉今天已經複習的張數後，不超過每天的上限 */
+export function todayKeys(s: AppState, deck: Deck): string[] {
+  const left = Math.max(0, DAILY_CAP[deck] - reviewedToday(s, deck));
+  return DECK_DUE[deck](s).sort((a, b) => (s.srs[a].due < s.srs[b].due ? -1 : s.srs[a].due > s.srs[b].due ? 1 : 0)).slice(0, left);
+}
+
+/** 今天的份量和留到之後的張數 */
+export function deckLoad(s: AppState, deck: Deck) {
+  const due = DECK_DUE[deck](s).length;
+  const now = todayKeys(s, deck).length;
+  return { due, now, later: due - now };
+}
+
 const grammarRead = (s: AppState, unitId: number) => !!s.units[unitId]?.grammar;
 
 /** 每天最多排幾張新的數字卡，避免一次全部到期 */
