@@ -99,7 +99,8 @@ function faceOf(key: string, card: Card): Face | null {
       produce: false, say: w[0], useKana: true,
       front: jp,
       flippedFront: onWord ? pitchedJp : undefined,
-      back: <><span className="fc-zh">{w[1]}</span>{pitch}{ff}{meta}</>,
+      // 重音列緊接在上面的字下面（標的是那個字），中文意思放在後面
+      back: <>{pitch}<span className="fc-zh">{w[1]}</span>{ff}{meta}</>,
     };
   }
   const num = NUMBER_CARDS.get(key);
@@ -298,11 +299,13 @@ function Flashcards({ deck, free = false }: { deck: Deck; free?: boolean }) {
             </button>
           )}
         </div>
-        <button type="button" className={`fc ${flipped ? 'flipped' : ''}`} onClick={flip} aria-label={flipped ? '卡片背面' : '翻面看答案'}>
+        {/* 按鈕的名稱就是卡片的內容（用 aria-label 會蓋掉卡片上的字，報讀器只念得到「卡片背面」）；翻面後背面用 aria-live 念出來 */}
+        <button type="button" className={`fc ${flipped ? 'flipped' : ''}`} onClick={flip}>
+          <span className="visually-hidden">{flipped ? '卡片背面：' : '卡片正面：'}</span>
           {face.produce && <span className="fc-mode"><Icon name="mic" className="ic-sm" />{face.mode ?? '看中文說日文'}</span>}
           {flipped && face.flippedFront ? face.flippedFront : face.front}
           {flipped ? (
-            <span className={face.produce ? 'fc-back answer' : 'fc-back'}>{face.back}</span>
+            <span className={face.produce ? 'fc-back answer' : 'fc-back'} aria-live="polite">{face.back}</span>
           ) : (
             <span className="fc-tap">
               {face.tap ?? (face.produce ? '先用日文說出來，再點卡片或按空白鍵翻面' : '想一想意思，再點卡片或按空白鍵翻面')}
