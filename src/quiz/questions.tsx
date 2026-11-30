@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ChangeEvent, type KeyboardEv
 import { Icon } from '../components/Icon';
 import { Jp, renderRich } from '../components/Jp';
 import { Pitch } from '../components/Pitch';
+import { PitchLegend } from '../components/PitchHelp';
 import { SpeakButton } from '../components/SpeakButton';
 import { cx, rescueFocus, useKey } from '../components/Misc';
 import type { Question } from '../data/types';
@@ -182,6 +183,7 @@ export function SoundQuestion({ q, onAnswer, nextButton }: QuestionProps<'s'>) {
       <p className="q-zh">
         {pitch ? '兩個念法一樣，只差在高低。你聽到的是哪一個？' : '聽聽看，你聽到的是哪一個？'}
       </p>
+      {pitch && <PitchLegend className="snd-legend" />}
       <ListenPlay playing={playing} onPlay={(slow) => void play(slow)} />
       <Options
         options={q.o}
@@ -208,8 +210,8 @@ export function SoundQuestion({ q, onAnswer, nextButton }: QuestionProps<'s'>) {
                   {pitch ? drawPitch(i) : <span lang="ja" className="snd-kana">{o}</span>}
                   <span className="snd-note">
                     {pitch
-                      ? (i === 0 ? `剛剛唸的：${wordOf(0)}` : wordOf(i))
-                      : (i === 0 ? `剛剛唸的・${q.m[0]}` : q.m[1] || '對照用')}
+                      ? (i === 0 ? `剛剛念的：${wordOf(0)}` : wordOf(i))
+                      : (i === 0 ? `剛剛念的・${q.m[0]}` : q.m[1] || '對照用')}
                   </span>
                 </li>
               ))}

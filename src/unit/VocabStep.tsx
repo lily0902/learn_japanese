@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Icon } from '../components/Icon';
 import { renderRich } from '../components/Jp';
 import { coverProps, cx, FalseFriend, VocabCoverToggles, wait } from '../components/Misc';
-import { hasPitch, isKanaWord, WordPitch } from '../components/Pitch';
+import { hasPitch, isKanaWord, wordAccentType, WordPitch } from '../components/Pitch';
 import { PitchHelp, usePitchHelp } from '../components/PitchHelp';
 import { SpeakButton } from '../components/SpeakButton';
 import { toast } from '../components/Toast';
@@ -52,6 +52,9 @@ export function VocabCard({ w, active = false, fresh = false, extra }: {
   const readingHidden = kana(w[0]) !== plain(w[0]) && (settings.hideKana || !settings.furi);
   // 全假名的字，高低線直接畫在標題字上；漢字的字保留振假名，高低線另外一列
   const onWord = isKanaWord(w) && hasPitch(w);
+  // 型名固定寫在詞性那一行（名詞・平板），不跟在線的旁邊：四欄的格線裡有時放得下、有時換行，位置會亂跳
+  const type = wordAccentType(w);
+  const pos = [w[2], type].filter(Boolean).join('・');
 
   // 全部播放時，畫面跟著念到的字走
   useEffect(() => {
@@ -64,11 +67,11 @@ export function VocabCard({ w, active = false, fresh = false, extra }: {
     <li ref={ref} className={`vcard ${show ? 'show' : ''} ${active ? 'active' : ''} ${fresh ? 'fresh' : ''}`} onClick={toggle}>
       {/* 整張卡都能點；鍵盤則是 Tab 到被遮住的部分（卡片裡還有發音按鈕，不能把整張卡做成按鈕） */}
       <div className="v-jp" lang="ja" {...coverProps(readingHidden, show, toggle)}>
-        {onWord ? <WordPitch w={w} className="on-word" /> : renderRich(w[0])}
+        {onWord ? <WordPitch w={w} className="on-word" showType={false} /> : renderRich(w[0])}
       </div>
-      {!onWord && <WordPitch w={w} className="v-acc" />}
+      {!onWord && <WordPitch w={w} className="v-acc" showType={false} hidden={readingHidden && !show} />}
       <div className="v-zh" {...coverProps(settings.hideZh && !readingHidden, show, toggle)}>{w[1]}</div>
-      {(w[2] || note) && <div className="v-pos">{w[2]}{w[2] && note && '・'}{note}</div>}
+      {(pos || note) && <div className="v-pos">{pos}{pos && note && '・'}{note}</div>}
       {/* 遮住中文時只留「≠中文」標籤當提醒，說明會洩漏意思，翻開才顯示 */}
       {w[3] && <FalseFriend text={w[3]} className="v-ff" />}
       <SpeakButton text={w[0]} useKana />

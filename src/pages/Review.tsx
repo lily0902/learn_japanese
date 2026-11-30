@@ -4,6 +4,7 @@ import { Icon } from '../components/Icon';
 import { Jp } from '../components/Jp';
 import { FalseFriend, Hanko, useKey } from '../components/Misc';
 import { hasPitch, isKanaWord, WordPitch } from '../components/Pitch';
+import { PitchLegend } from '../components/PitchHelp';
 import { RecordBar } from '../components/Recorder';
 import { SpeakButton } from '../components/SpeakButton';
 import { getUnit, NUMBER_CARDS, QUESTIONS, SENTENCES, unitLabel, WORDS } from '../data';
@@ -46,10 +47,12 @@ export const REVERSE_AFTER = 2;
 
 /**
  * 一張卡的正面與背面；produce = 先開口說再翻面，mode 是這種卡的提示標籤。
- * flippedFront：翻面之後正面換成這個（全假名的字翻面後，高低線直接畫在大字上）
+ * flippedFront：翻面之後正面換成這個（全假名的字翻面後，高低線直接畫在大字上）。
+ * pitch：卡背有沒有畫高低線（有的話，卡片下面放「怎麼看高低線？」）
  */
 interface Face {
   produce: boolean; mode?: string; tap?: string; front: ReactNode; flippedFront?: ReactNode; back: ReactNode; say: string; useKana: boolean;
+  pitch?: boolean;
 }
 
 function faceOf(key: string, card: Card): Face | null {
@@ -70,7 +73,7 @@ function faceOf(key: string, card: Card): Face | null {
       const dict = w[2]?.match(/（(.*?)）/)?.[1];
       const frontMeta = <span className="fc-meta">{hint ? `${hint}・` : ''}{unitLabel(unit)}</span>;
       return {
-        produce: true, say: w[0], useKana: true,
+        produce: true, say: w[0], useKana: true, pitch: hasPitch(w),
         front: <><span className="fc-zh big">{w[1]}</span>{frontMeta}</>,
         back: <>{onWord ? pitchedJp : jp}{pitch}{ff}{dict && <span className="fc-meta" lang="ja">辭書形：{dict}</span>}</>,
       };
@@ -83,6 +86,7 @@ function faceOf(key: string, card: Card): Face | null {
         tap: '先念出來，再點卡片或按空白鍵翻面',
         say: w[0],
         useKana: true,
+        pitch: hasPitch(w),
         front: <span className="fc-jp" lang="ja">{plain(w[0])}</span>,
         back: (
           <>
@@ -96,7 +100,7 @@ function faceOf(key: string, card: Card): Face | null {
       };
     }
     return {
-      produce: false, say: w[0], useKana: true,
+      produce: false, say: w[0], useKana: true, pitch: hasPitch(w),
       front: jp,
       flippedFront: onWord ? pitchedJp : undefined,
       // 重音列緊接在上面的字下面（標的是那個字），中文意思放在後面
@@ -337,6 +341,8 @@ function Flashcards({ deck, free = false }: { deck: Deck; free?: boolean }) {
             </div>
           )
         )}
+        {/* 說明卡在單字頁；複習時翻面看到線，也能在這裡打開精簡版 */}
+        {flipped && face.pitch && <PitchLegend className="fc-legend" />}
       </div>
     </>
   );

@@ -485,27 +485,40 @@ body.no-furi .vcard.show .v-jp rt { visibility: visible; }
 /* 空間不夠時「中高」整個換到下一行，不要拆成兩行 */
 .pitch { display: inline-flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; }
 .pitch-kana { display: inline-flex; font-family: var(--font-ja); font-weight: 600; line-height: 1.5; }
-/* 高的拍：字的上方一條線；升高、下降的地方只往下勾一小段（拉滿整個字高會像選取框） */
-.pm { --pl: max(1.5px, .07em); position: relative; padding: 0 .06em; }
+/*
+ * NHK 辭典的標法：高的拍上方一條線，線從哪一拍開始就是從那裡升高（升高不畫豎線，
+ * 不然跟下降的勾左右對稱，分不出哪邊是降）；下降的地方往下勾一小段。
+ * 線用框線畫，一般螢幕上會被捨成整數像素，下限 2px 才不會變成 1px 的細線
+ */
+.pm { --pl: max(2px, .07em); position: relative; padding: 0 .06em; }
 .pm.hi::before {
-  content: ''; position: absolute; inset: .1em 0 auto; height: .42em;
+  content: ''; position: absolute; inset: .1em 0 auto; height: .45em;
   border-top: var(--pl) solid var(--ai); pointer-events: none;
 }
-.pm.hi.rise::before { border-left: var(--pl) solid var(--ai); }
 .pm.hi.drop::before { border-right: var(--pl) solid var(--ai); }
 .pitch-type { font-family: var(--font-body); font-size: 12px; font-weight: 500; color: var(--ink-3); white-space: nowrap; }
-/* 平板、尾高後面淡色的「が」：只是用來看接助詞時降不降，不是這個字的一部分 */
-.pm-particle { color: var(--ink-3); font-weight: 400; }
+/*
+ * 平板、尾高後面淡色的「が」：只是用來看接助詞時降不降，不是這個字的一部分。
+ * 不只靠顏色分：前面空一點，上面的線改成虛線
+ */
+.pm-particle { color: var(--ink-3); font-weight: 400; margin-left: .2em; }
+.pm-particle.hi::before { border-top-style: dashed; }
+/* 選項按鈕、答題回饋的底色比較深：標籤和「が」改用深一級的灰，對比才夠 4.5:1 */
+.opt :is(.pitch-type, .pm-particle), .fb :is(.pitch-type, .pm-particle) { color: var(--ink-2); }
 /* 漢字的字已經有振假名，重音列是第二次出現的讀音：淡一點、不加粗，中文意思才是第二層 */
 .v-acc { margin: -2px 0 2px; font-size: 15px; }
 .v-acc .pitch-kana, .fc-acc .pitch-kana { color: var(--ink-2); font-weight: 500; }
-/* 全假名的字：線直接畫在標題字上，字級、粗細跟標題字一樣；太長就在拍和拍之間換行 */
-/* 字級看實際寬度：放得下就跟標題字一樣大，四欄太窄時長的招呼語縮到剛好一行（最小 13px，再放不下才換行） */
+/*
+ * 全假名的字：線直接畫在標題字上，字級、粗細跟標題字一樣。
+ * 字級看實際寬度：放得下就跟標題字一樣大，四欄太窄時縮小，但不小於 16px（要比下面 15px 的中文大）；
+ * 再放不下才換行。長的招呼語分成兩段（おはよう｜ございます），只在中間換
+ */
 .v-jp, .fc { container-type: inline-size; }
 .on-word .pitch-kana {
   font-weight: inherit; flex-wrap: wrap;
-  font-size: max(13px, min(1em, calc(100cqi / (var(--n) + .3))));
+  font-size: max(16px, min(1em, calc(100cqi / (var(--n) + .3))));
 }
+.pitch-chunk { display: inline-flex; }
 .on-word .pm { padding: 0; }
 .fc-jp .on-word { justify-content: center; }
 .fc-jp .on-word .pitch-kana { justify-content: center; }
@@ -541,7 +554,8 @@ body.no-furi .vcard:not(.show) .v-acc { visibility: hidden; }
 .ph-head h3:focus:not(:focus-visible) { outline: none; }
 .ph-head .link-btn { padding: 0; font-size: 14px; }
 .ph-lead, .ph-foot { font-size: 14px; color: var(--ink-2); }
-.ph-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+/* 手機上兩欄，說明卡才不會比一個螢幕還高 */
+.ph-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
 .ph-item {
   display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 8px;
   padding: 8px 8px 10px 12px; background: var(--paper); border-radius: var(--r-sm);
@@ -550,7 +564,24 @@ body.no-furi .vcard:not(.show) .v-acc { visibility: hidden; }
 .ph-pitch .pitch-type { display: none; }
 .ph-desc { grid-column: 1 / -1; font-size: 14px; color: var(--ink-2); }
 .ph-desc b { color: var(--ai); margin-right: 6px; }
-.ph-inline { font-size: 17px; margin: 0 4px; color: var(--ink); }
+.ph-inline { font-size: 17px; color: var(--ink); }
+.ph-nowrap { display: inline-block; white-space: nowrap; }
+.ph-tip { display: grid; grid-template-columns: auto 1fr; gap: 8px; font-size: 14px; }
+.ph-tip .ic { color: var(--warn); margin-top: 3px; }
+.ph-tip b { color: var(--warn); }
+
+/* 精簡版說明：單字卡、聽音辨字旁邊，點開才顯示 */
+.pitch-legend { font-size: 14px; color: var(--ink-2); }
+.pitch-legend summary {
+  display: inline-block; cursor: pointer; color: var(--ai); font-weight: 500;
+  text-decoration: underline; text-underline-offset: 3px; list-style: none;
+}
+.pitch-legend summary::-webkit-details-marker { display: none; }
+.pitch-legend summary:hover { color: var(--ink); }
+.pitch-legend[open] summary { margin-bottom: 6px; }
+.pl-body { display: grid; gap: 6px; padding: 10px 12px; background: var(--surface-2); border-radius: var(--r-sm); text-align: left; }
+.pl-body ul { margin: 0; padding-left: 18px; }
+.pl-body b { color: var(--ai); margin-right: 6px; }
 /* 遮住中文：字變透明、只留模糊的陰影。不用 filter: blur，不然鍵盤的 focus 外框也會一起糊掉 */
 .zh-cover .v-zh, .zh-cover .ex-zh, .zh-cover .bubble .b-zh {
   color: transparent; text-shadow: 0 0 7px var(--ink-2); user-select: none; cursor: pointer;
@@ -794,6 +825,8 @@ body.no-furi .vcard:not(.show) .v-acc { visibility: hidden; }
 .snd-kana { font-size: 22px; }
 .snd-note { font-size: 14px; color: var(--ink-2); }
 /* 重音題：選項的念法一樣，用高低線分；漢字和意思寫在下面 */
+.snd-legend { margin: -4px 0 4px; }
+.fc-legend { margin-top: 14px; text-align: center; }
 .snd-pitch-opt { display: grid; gap: 2px; justify-items: start; text-align: left; }
 .snd-pitch-opt .pitch { font-size: 24px; }
 .snd-pitch-word { font-size: 14px; color: var(--ink-2); }

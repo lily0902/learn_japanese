@@ -14,7 +14,9 @@ import { numberCards } from '../src/data/numberCards';
 import type { ContentUpdate, Unit } from '../src/data/types';
 import { today } from '../src/lib/date';
 import { ACCENTS, SPEAK_KANJI } from '../src/data/accents';
-import { accentType, describeAccent, isMasuForm, MASU_EXAMPLE, morae, PITCH_EXAMPLES, pitchPattern, takesParticle } from '../src/lib/pitch';
+import {
+  accentType, describeAccent, isMasuForm, MASU_EXAMPLE, morae, phraseBreak, PITCH_EXAMPLES, pitchPattern, showsParticle, takesParticle,
+} from '../src/lib/pitch';
 import { ACCENT_QUESTIONS, drawSounds, PITCH_PAIRS, SOUND_SIZE, soundVariants } from '../src/quiz/soundDrill';
 import { PITCH_PAIR_CANDIDATES } from '../src/data/pitchPairs';
 import { judgeAnswer, kanaDiff, matchAnswer, matchDigits, meaningFromKanji, normalize, romaToKana, toShinjitai } from '../src/lib/kana';
@@ -420,7 +422,15 @@ for (const [reading, accent, want, type] of [
   if (describeAccent(3, 4) !== '中高型，第 3 拍之後降下' || describeAccent(0, 3) !== '平板型，沒有降下') {
     err('重音', `報讀說明不對：${describeAccent(3, 4)}／${describeAccent(0, 3)}`);
   }
-  if (!takesParticle('名詞') || takesParticle('指示詞') || takesParticle(undefined)) err('重音', '淡色「が」該接的詞性判斷錯了');
+  if (!takesParticle('名詞') || takesParticle('指示詞') || takesParticle('數字') || takesParticle(undefined)) err('重音', '淡色「が」該接的詞性判斷錯了');
+  // 「が」：平板、尾高、只有一拍的頭高（歯 は↘が）要加；中高、兩拍以上的頭高不加
+  for (const [accent, n, want] of [[0, 3, true], [3, 3, true], [1, 1, true], [1, 2, false], [2, 3, false]] as [number, number, boolean][]) {
+    if (showsParticle(accent, n) !== want) err('重音', `重音 ${accent}、${n} 拍，「が」應該${want ? '' : '不'}加`);
+  }
+  // 長的招呼語只在片語中間換行
+  if (phraseBreak('おはようございます') !== 4 || phraseBreak('ありがとうございます') !== 5 || phraseBreak('いってきます') !== 0) {
+    err('重音', `片語換行的位置不對：${phraseBreak('おはようございます')}／${phraseBreak('ありがとうございます')}`);
+  }
   // 說明卡講「〜ます 一律在ま之後降下」用的例子
   const masu = ACCENTS[MASU_EXAMPLE];
   if (masu !== morae(kana(MASU_EXAMPLE)).length - 1) err('重音', `〜ます 規則的例子「${MASU_EXAMPLE}」不是在「ま」降下（${masu}）`);

@@ -9,7 +9,7 @@ import { kana, plain } from '../lib/ruby';
 
 /*
  * 聽音辨字：從學過的單字變出「只差一個音」的假念法（きって／きて、おばあさん／おばさん、かいしゃ／がいしゃ），
- * 唸正確的那個，選出聽到的是哪一個。專練中文母語者最容易聽漏的長音、促音和清濁。
+ * 念正確的那個，選出聽到的是哪一個。專練中文母語者最容易聽漏的長音、促音和清濁。
  * 另外每輪有幾題重音題：念法一樣、只差在高低的兩個字（あめ：雨／飴），後面接「が」念，降不降才聽得出來。
  */
 
@@ -86,7 +86,7 @@ for (const u of UNITS) for (const w of u.vocab) {
 function explain(real: string, fake: string, feature: SoundFeature): string {
   const [longer, shorter] = [...real].length > [...fake].length ? [real, fake] : [fake, real];
   if (feature === 'sokuon') return `「${longer}」有促音「っ」，中間要停一拍，比「${shorter}」多一拍。`;
-  if (feature === 'long') return `「${longer}」有拉長的音，比「${shorter}」多一拍。長音聽起來像「多唸一個字」的長度，不只是聲調。`;
+  if (feature === 'long') return `「${longer}」有拉長的音，比「${shorter}」多一拍。長音聽起來像「多念一個字」的長度，不只是聲調。`;
   return `「${real}」和「${fake}」差在濁音點（゛）。濁音要讓喉嚨震動，中文沒有清濁的分別，這組特別容易聽錯。`;
 }
 
