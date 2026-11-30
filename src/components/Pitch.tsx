@@ -13,14 +13,15 @@ import { cx } from './Misc';
 export function Pitch({ reading, accent, particle = false, showType = true, className }: {
   reading: string;
   accent: number;
-  particle?: boolean;
+  /** true：平板、尾高後面加淡色的「が」；'always'：每種型都加（聽音辨字的重音題，念的時候都接了「が」） */
+  particle?: boolean | 'always';
   /** 旁邊寫不寫「中高」這類標籤（報讀文字照樣會說） */
   showType?: boolean;
   className?: string;
 }) {
   const { morae, high, type } = pitchPattern(reading, accent);
   const last = morae.length - 1;
-  const withParticle = particle && (type === '平板' || type === '尾高');
+  const withParticle = particle === 'always' || (particle && (type === '平板' || type === '尾高'));
   // --n：一行要放幾個字（標題字上的線依實際寬度縮放字級，長的招呼語才不會被拆成兩行）
   const width = { '--n': reading.length + (withParticle ? 1 : 0) } as CSSProperties;
   return (

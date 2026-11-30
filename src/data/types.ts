@@ -68,7 +68,8 @@ export type Question =
    * 聽音辨字（程式從單字變出來，不寫在課程資料裡）：聽 say，選出聽到的假名，o[0] 是正確的。
    * m 是各選項的中文意思（假的念法沒有意思，留空字串）
    */
-  | { t: 's'; say: string; o: string[]; m: string[]; e?: string };
+  /** 聽音辨字。pitch：重音題才有，每個選項的重音（選項念法一樣，只差在高低；say 會多接一個「が」） */
+  | { t: 's'; say: string; o: string[]; m: string[]; e?: string; pitch?: number[] };
 
 export interface Unit {
   id: number;

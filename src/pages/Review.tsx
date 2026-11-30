@@ -432,9 +432,9 @@ function Overview() {
         <section className="card">
           <h2><Icon name="volume" />聽音辨字</h2>
           <p className="drill-preview" lang="ja" aria-hidden="true">
-            {['きて／きって', 'おばさん／おばあさん'].map((x) => <span key={x}>{x}</span>)}
+            {['きて／きって', 'おばさん／おばあさん', '雨／飴'].map((x) => <span key={x}>{x}</span>)}
           </p>
-          <p className="card-sub">長音、促音、清濁音：中文母語者最容易聽漏的音。聽日文選出聽到的是哪一個，每次 {SOUND_SIZE} 題。</p>
+          <p className="card-sub">長音、促音、清濁音和重音：中文母語者最容易聽漏的地方。聽日文選出聽到的是哪一個，每次 {SOUND_SIZE} 題。</p>
           <div className="btn-row">
             <Link className="btn" to="/review/sounds">開始練習</Link>
           </div>

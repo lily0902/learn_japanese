@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { Icon } from '../components/Icon';
 import { Jp, renderRich } from '../components/Jp';
+import { Pitch } from '../components/Pitch';
 import { SpeakButton } from '../components/SpeakButton';
 import { cx, rescueFocus, useKey } from '../components/Misc';
 import type { Question } from '../data/types';
 import { hasKanji, judgeAnswer, kanaDiff, matchDigits, romaToKana, type KanaDiff } from '../lib/kana';
+import { PARTICLE } from '../lib/pitch';
 import { shuffle } from '../lib/random';
-import { kana } from '../lib/ruby';
+import { kana, plain } from '../lib/ruby';
 import { speak, speechSupported, useJapaneseVoices } from '../lib/speech';
 
 type Q<T extends Question['t']> = Extract<Question, { t: T }>;
@@ -37,11 +39,13 @@ export function Feedback({ ok, explain, answer, detail }: { ok: boolean; explain
 }
 
 /* ---------- 選擇題、聽力題 ---------- */
-function Options({ options, jp, onPick, picked }: {
+function Options({ options, jp, onPick, picked, render }: {
   options: string[];
   jp: boolean;
   picked: number | null;
   onPick: (k: number) => void;
+  /** 選項不是單純的文字時（重音題要畫高低線），自己決定怎麼畫 */
+  render?: (k: number) => ReactNode;
 }) {
   const order = useMemo(() => shuffle(options.map((_, i) => i)), [options]);
   useKey((e) => {
@@ -59,7 +63,7 @@ function Options({ options, jp, onPick, picked }: {
           onClick={() => onPick(k)}
         >
           <span className="key" aria-hidden="true">{n + 1}</span>
-          {jp ? <Jp text={options[k]} /> : <span>{options[k]}</span>}
+          {render ? render(k) : jp ? <Jp text={options[k]} /> : <span>{options[k]}</span>}
         </button>
       ))}
     </div>
@@ -165,12 +169,32 @@ export function SoundQuestion({ q, onAnswer, nextButton }: QuestionProps<'s'>) {
     onAnswer(k === 0);
   };
 
+  // 重音題：兩個選項念法一樣，選項畫出高低線，下面寫漢字和意思；念的時候都接「が」
+  const pitch = q.pitch;
+  const said = (o: string) => (pitch ? `${o}${PARTICLE}` : o);
+  const drawPitch = (k: number) => <Pitch reading={kana(q.o[k])} accent={pitch![k]} particle="always" />;
+  // 漢字和意思一樣（花＝花）就只寫一次
+  const wordOf = (k: number) => (plain(q.o[k]) === q.m[k] ? q.m[k] : `${plain(q.o[k])}（${q.m[k]}）`);
+
   return (
     <>
-      <span className="q-type"><Icon name="headphones" className="ic-sm" />聽音辨字</span>
-      <p className="q-zh">聽聽看，你聽到的是哪一個？</p>
+      <span className="q-type"><Icon name="headphones" className="ic-sm" />{pitch ? '聽音辨字・重音' : '聽音辨字'}</span>
+      <p className="q-zh">
+        {pitch ? '兩個念法一樣，只差在高低。你聽到的是哪一個？' : '聽聽看，你聽到的是哪一個？'}
+      </p>
       <ListenPlay playing={playing} onPlay={(slow) => void play(slow)} />
-      <Options options={q.o} jp picked={picked} onPick={pick} />
+      <Options
+        options={q.o}
+        jp
+        picked={picked}
+        onPick={pick}
+        render={pitch && ((k) => (
+          <span className="snd-pitch-opt">
+            {drawPitch(k)}
+            <span className="snd-pitch-word">{wordOf(k)}</span>
+          </span>
+        ))}
+      />
       {picked !== null && (
         <Feedback
           ok={picked === 0}
@@ -179,10 +203,14 @@ export function SoundQuestion({ q, onAnswer, nextButton }: QuestionProps<'s'>) {
             // 兩個都能再聽一次，對照差在哪裡
             <ul className="snd-compare" aria-label="兩個念法對照">
               {q.o.map((o, i) => (
-                <li key={o}>
-                  <SpeakButton text={o} label={`播放「${o}」`} />
-                  <span lang="ja" className="snd-kana">{o}</span>
-                  <span className="snd-note">{i === 0 ? `剛剛唸的・${q.m[0]}` : q.m[1] || '對照用'}</span>
+                <li key={i}>
+                  <SpeakButton text={said(o)} label={`播放「${plain(said(o))}」`} />
+                  {pitch ? drawPitch(i) : <span lang="ja" className="snd-kana">{o}</span>}
+                  <span className="snd-note">
+                    {pitch
+                      ? (i === 0 ? `剛剛唸的：${wordOf(0)}` : wordOf(i))
+                      : (i === 0 ? `剛剛唸的・${q.m[0]}` : q.m[1] || '對照用')}
+                  </span>
                 </li>
               ))}
             </ul>

@@ -45,6 +45,7 @@ from fugashi import Tagger
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 WORDS = HERE / '.words.json'
+PAIR_WORDS = HERE / '.pair-words.json'
 CACHE = HERE / '.cache.json'
 REPORT = HERE / 'accent-report.csv'
 OUT_TS = ROOT / 'src' / 'data' / 'accents.ts'
@@ -722,6 +723,16 @@ def main():
     if limit:
         return
 
+    # 重音題對照用的字（飴、鼻…）：一樣兩個來源都查，一致的才收
+    pair_accents = {}
+    for p in json.loads(PAIR_WORDS.read_text(encoding='utf-8')) if PAIR_WORDS.exists() else []:
+        c = Check(p['word'], p['reading'])
+        if c.status == OK:
+            pair_accents[p['jp']] = c.accent
+        print(f'  對照用 {p["word"]}（{p["reading"]}）：{c.summary()}')
+    CACHE.write_text(json.dumps(cache, ensure_ascii=False), encoding='utf-8')
+    pair_entries = '\n'.join(f'  {json.dumps(jp, ensure_ascii=False)}: {a},' for jp, a in pair_accents.items())
+
     entries = '\n'.join(f'  {json.dumps(jp, ensure_ascii=False)}: {a},' for jp, a in accents.items())
     OUT_TS.write_text(
         '/*\n'
@@ -737,7 +748,10 @@ def main():
         ' * 朗讀時改念漢字的字：單字平常念假名（避免「何」這種多音字念錯），但這些字的假名單獨念，\n'
         ' * 會配到別的同音字、念出別的重音（あめ：雨 頭高／飴 平板）。漢字本身的讀音和重音都對得上\n'
         ' */\n'
-        f'export const SPEAK_KANJI: ReadonlySet<string> = new Set({json.dumps(speak_kanji, ensure_ascii=False)});\n',
+        f'export const SPEAK_KANJI: ReadonlySet<string> = new Set({json.dumps(speak_kanji, ensure_ascii=False)});\n'
+        '\n'
+        '/** 聽音辨字重音題對照用的字（src/data/pitchPairs.ts，不在課程裡）：UniDic 和 Wiktionary 一致的才收 */\n'
+        f'export const PAIR_ACCENTS: Record<string, number> = {{\n{pair_entries}\n}};\n',
         encoding='utf-8',
     )
     print(f'朗讀改念漢字：{"、".join(speak_kanji) or "無"}')

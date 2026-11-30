@@ -793,6 +793,11 @@ body.no-furi .vcard:not(.show) .v-acc { visibility: hidden; }
 .snd-compare li { display: flex; align-items: center; gap: 10px; }
 .snd-kana { font-size: 22px; }
 .snd-note { font-size: 14px; color: var(--ink-2); }
+/* 重音題：選項的念法一樣，用高低線分；漢字和意思寫在下面 */
+.snd-pitch-opt { display: grid; gap: 2px; justify-items: start; text-align: left; }
+.snd-pitch-opt .pitch { font-size: 24px; }
+.snd-pitch-word { font-size: 14px; color: var(--ink-2); }
+.snd-compare .pitch { font-size: 20px; }
 
 .result { text-align: center; padding: 28px 20px; }
 .result .hanko.big { margin: 8px auto 18px; }

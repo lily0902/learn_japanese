@@ -15,7 +15,8 @@ import type { ContentUpdate, Unit } from '../src/data/types';
 import { today } from '../src/lib/date';
 import { ACCENTS, SPEAK_KANJI } from '../src/data/accents';
 import { accentType, describeAccent, isMasuForm, MASU_EXAMPLE, morae, PITCH_EXAMPLES, pitchPattern, takesParticle } from '../src/lib/pitch';
-import { drawSounds, SOUND_SIZE, soundVariants } from '../src/quiz/soundDrill';
+import { ACCENT_QUESTIONS, drawSounds, PITCH_PAIRS, SOUND_SIZE, soundVariants } from '../src/quiz/soundDrill';
+import { PITCH_PAIR_CANDIDATES } from '../src/data/pitchPairs';
 import { judgeAnswer, kanaDiff, matchAnswer, matchDigits, meaningFromKanji, normalize, romaToKana, toShinjitai } from '../src/lib/kana';
 import {
   AGE, FLOOR, HOUR_SPAN, MINUTE, MONTH_SPAN, PEOPLE, PLATFORM, readCounted, readDate, readNumber, readTime, readTsu, ROOM,
@@ -268,9 +269,22 @@ if (soundVariants('てすと', true).some((v) => v.fake === 'てえすと')) err
 {
   const round = drawSounds([]);
   if (round.length !== SOUND_SIZE) err('聽音辨字', `一輪應該有 ${SOUND_SIZE} 題，現在是 ${round.length} 題`);
+  const accentQs = round.filter((q) => q.t === 's' && q.pitch);
+  if (accentQs.length !== Math.min(ACCENT_QUESTIONS, PITCH_PAIRS.length)) err('聽音辨字', `重音題應該有 ${ACCENT_QUESTIONS} 題，現在是 ${accentQs.length} 題`);
   for (const q of round) {
-    if (q.t !== 's' || q.say !== q.o[0] || q.o[0] === q.o[1]) err('聽音辨字', `題目不對：${JSON.stringify(q)}`);
+    if (q.t !== 's' || q.o[0] === q.o[1]) { err('聽音辨字', `題目不對：${JSON.stringify(q)}`); continue; }
+    if (!q.pitch && q.say !== q.o[0]) err('聽音辨字', `題目不對：${JSON.stringify(q)}`);
+    // 重音題：念法一樣、重音不同，念的時候接「が」
+    if (q.pitch && (kana(q.o[0]) !== kana(q.o[1]) || q.pitch[0] === q.pitch[1] || q.say !== `${q.o[0]}が`)) {
+      err('聽音辨字', `重音題不對：${JSON.stringify(q)}`);
+    }
   }
+}
+// 重音題的組合：至少要有幾組能出題；候選的課程字要在單字表裡
+if (PITCH_PAIRS.length < ACCENT_QUESTIONS) err('聽音辨字', `能出的重音題只有 ${PITCH_PAIRS.length} 組`);
+for (const p of PITCH_PAIR_CANDIDATES) {
+  if (!UNITS.some((u) => u.vocab.some((w) => w[0] === p.word))) err('聽音辨字', `重音題的「${p.word}」不在單字表裡`);
+  if (kana(p.word) !== kana(p.other)) err('聽音辨字', `重音題的「${p.word}」和「${p.other}」念法不一樣`);
 }
 
 for (const [jp, zh, want] of [
