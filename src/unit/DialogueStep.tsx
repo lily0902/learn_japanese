@@ -7,7 +7,7 @@ import { SpeakButton } from '../components/SpeakButton';
 import type { Choice, Line } from '../data/types';
 import { shuffle } from '../lib/random';
 import { useRecorder } from '../lib/recorder';
-import { speak, speechSupported } from '../lib/speech';
+import { speak, speechIdle, speechSupported } from '../lib/speech';
 import type { StepProps } from '../pages/UnitPage';
 import { setSetting } from '../state/actions';
 import { getState, useAppState } from '../state/store';
@@ -59,8 +59,13 @@ export function DialogueStep({ unit, done, complete, next }: StepProps) {
     const st = getState().settings;
     // 只聽聲音時對方的台詞一定要唸；自己說完看答案時也唸一次，方便跟著唸
     const audio = speechSupported && (st.autoplay || (!me && st.listen) || (me && st.speak));
-    if (audio) await speak(jp);
-    else await wait(me ? 300 : 800);
+    if (!audio) { await wait(me ? 300 : 800); return; }
+    // 正在念別句（點了泡泡的喇叭再聽一次）：等它念完再念這句，不要把它切掉
+    await speechIdle();
+    if (!alive.current) return;
+    await speak(jp);
+    // 這句念到一半被點喇叭接手：等接手的那句念完再往下
+    await speechIdle();
   };
 
   // 自動播放對方的台詞，直到輪到你（選擇，或「自己說」時你的每一句）
@@ -78,6 +83,8 @@ export function DialogueStep({ unit, done, complete, next }: StepProps) {
     (async () => {
       if (!me) setTyping(true);
       await wait(me ? 200 : 600);
+      // 點了泡泡的喇叭再聽一次：念完了下一句才出現
+      await speechIdle();
       if (cancelled) return;
       setTyping(false);
       setShown((sh) => [...sh, { sp: line[0], jp: line[1], zh: line[2] }]);

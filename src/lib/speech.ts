@@ -40,6 +40,23 @@ function pickVoice(): SpeechSynthesisVoice | null {
 let rate = 0.9;
 export const setSpeechRate = (r: number) => { rate = r; };
 
+/**
+ * 每次有人開始念或停止朗讀就加一。
+ * 連續朗讀（全部播放、會話）用它判斷是不是被別的按鈕接手了：speak() 會先 cancel() 掉正在念的字，
+ * 連續朗讀那邊只會看到「這個字結束了」，不看這個數字就會接著念下一個字，把別人剛開始念的切掉。
+ */
+let turn = 0;
+export const speechTurn = () => turn;
+
+/** 最近一次 speak() 的 Promise */
+let latest: Promise<boolean> = Promise.resolve(true);
+
+/** 等到沒有在念：等最近一次 speak() 念完；等的時候又有人開始念，就接著等那一個 */
+export async function speechIdle() {
+  let seen;
+  do { seen = turn; await latest; } while (seen !== turn);
+}
+
 /** 慢速：設定的語速再放慢三分之一（0.9 → 0.6），聽長音、促音用 */
 const slowRate = () => Math.max(0.4, rate * 0.65);
 
@@ -49,7 +66,8 @@ const slowRate = () => Math.max(0.4, rate * 0.65);
  * slow=true 用慢速唸。回傳的 Promise 在唸完時 resolve。
  */
 export function speak(text: string, useKana = false, slow = false): Promise<boolean> {
-  return new Promise((resolve) => {
+  return (latest = new Promise((resolve) => {
+    turn++;
     if (!speechSupported) { resolve(false); return; }
     const synth = window.speechSynthesis;
     synth.cancel();
@@ -68,7 +86,7 @@ export function speak(text: string, useKana = false, slow = false): Promise<bool
     // 有些瀏覽器不會觸發 onend，用計時器保底
     window.setTimeout(() => finish(true), 1500 + (plain(src).length * 260) / r);
     synth.speak(u);
-  });
+  }));
 }
 
-export const stopSpeaking = () => { if (speechSupported) window.speechSynthesis.cancel(); };
+export const stopSpeaking = () => { turn++; if (speechSupported) window.speechSynthesis.cancel(); };

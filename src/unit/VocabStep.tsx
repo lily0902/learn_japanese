@@ -8,7 +8,7 @@ import { SpeakButton } from '../components/SpeakButton';
 import { toast } from '../components/Toast';
 import type { Vocab } from '../data/types';
 import { kana, plain } from '../lib/ruby';
-import { speak, speechSupported, stopSpeaking } from '../lib/speech';
+import { speak, speechSupported, speechTurn, stopSpeaking } from '../lib/speech';
 import type { StepProps } from '../pages/UnitPage';
 import { addUnitCards } from '../state/actions';
 import { useAppState } from '../state/store';
@@ -24,11 +24,22 @@ export function usePlayAll(words: Vocab[]) {
     const id = ++run.current;
     if (playing >= 0) { stopSpeaking(); setPlaying(-1); return; }
     if (!speechSupported) { toast('這個瀏覽器不支援語音朗讀'); return; }
+    let mine = 0;
+    // 按了停止、離開頁面，或別的按鈕開始念（例如點了某張卡的喇叭）：全部播放就停在這裡，不要接著念下一個字把它切掉
+    const interrupted = () => {
+      if (run.current !== id) return true;
+      if (speechTurn() === mine) return false;
+      setPlaying(-1);
+      return true;
+    };
     for (let i = 0; i < words.length; i++) {
       setPlaying(i);
-      await speak(words[i][0], true);
+      const said = speak(words[i][0], true);
+      mine = speechTurn();
+      await said;
+      if (interrupted()) return;
       await wait(350);
-      if (run.current !== id) return;
+      if (interrupted()) return;
     }
     setPlaying(-1);
   };
