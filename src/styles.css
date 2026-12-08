@@ -624,7 +624,8 @@ body.no-furi .vcard:not(.show) .v-acc { visibility: hidden; }
 .g-table th .ja-frag { font-size: 1.3em; font-weight: 600; line-height: 1; }
 .g-table thead > tr > * { border-bottom: 2px solid var(--ai); }
 .g-table tbody th { white-space: nowrap; vertical-align: middle; }
-.g-table td { padding: 8px 12px; vertical-align: top; }
+/* 對齊文字基線：同一列有的字有振假名、有的沒有，靠上對齊會一高一低 */
+.g-table td { padding: 8px 12px; vertical-align: baseline; }
 .g-table tbody > tr > * { border-bottom: 1px solid var(--line); }
 .gt-jp { font-size: 19px; line-height: 1.9; }
 /* 重點（變化的語尾、句子的焦點）用文法的藍字，不用螢光筆：表格裡每格都有，全用黃底就沒有重點了 */
@@ -639,7 +640,10 @@ body.no-furi .vcard:not(.show) .v-acc { visibility: hidden; }
   /* 手機放不下「列標題＋兩欄日文」：列標題移到那一列上方 */
   .g-table, .g-table thead, .g-table tbody { display: block; }
   /* 每一列各自是 grid：要固定等分，欄位上下才對得齊。--cols 由元件依欄數帶入 */
-  .g-table tr { display: grid; grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr)); }
+  .g-table tr { display: grid; grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr)); align-items: baseline; }
+  /* 基線對齊的格子不會撐滿整列，底線改畫在整列上才會是一直線 */
+  .g-table tbody > tr { border-bottom: 1px solid var(--line); }
+  .g-table tbody > tr > * { border-bottom: 0; }
   .g-table .gt-corner { display: none; }
   /* 左邊不留白，跟上面的說明文字對齊，也讓「起きませんでした」在窄螢幕放得下一行 */
   .g-table th, .g-table td { padding-left: 0; padding-right: 8px; }

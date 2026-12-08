@@ -84,22 +84,24 @@ function MiniCheck({ c }: { c: NonNullable<GrammarPoint['c']> }) {
 function DescTable({ t }: { t: GrammarTable }) {
   // 手機版每一列是 grid，欄數從這裡帶進 CSS
   const style = { '--cols': t.cols.length } as CSSProperties;
+  // 列標題全部留空的表（例如日期 1〜5 號／6〜10 號）就不留列標題那一欄
+  const heads = t.rows.some(([head]) => head);
   return (
     <table className="g-table" role="table" style={style}>
       <thead role="rowgroup">
         <tr role="row">
-          <td className="gt-corner" aria-hidden="true" />
+          {heads && <td className="gt-corner" aria-hidden="true" />}
           {t.cols.map((c) => <th key={c} scope="col" role="columnheader"><Jp text={c} ja={false} /></th>)}
         </tr>
       </thead>
       <tbody role="rowgroup">
-        {t.rows.map(([head, cells]) => (
-          <tr key={head} role="row">
-            <th scope="row" role="rowheader"><Jp text={head} ja={false} /></th>
-            {cells.map(([jp, zh]) => (
-              <td key={jp} role="cell">
+        {t.rows.map(([head, cells], r) => (
+          <tr key={r} role="row">
+            {heads && <th scope="row" role="rowheader"><Jp text={head} ja={false} /></th>}
+            {cells.map(([jp, zh], c) => (
+              <td key={c} role="cell">
                 <Jp as="p" className="gt-jp" text={jp} />
-                <Zh className="gt-zh">{zh}</Zh>
+                {zh && <Zh className="gt-zh">{zh}</Zh>}
               </td>
             ))}
           </tr>
