@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { Icon } from '../components/Icon';
 import { Jp, renderRich } from '../components/Jp';
 import { CoverToggle, cx, focusLost, rescueFocus, Zh } from '../components/Misc';
@@ -82,18 +82,20 @@ function MiniCheck({ c }: { c: NonNullable<GrammarPoint['c']> }) {
  * 改了 display 的表格，有些瀏覽器會把表格語意拿掉。
  */
 function DescTable({ t }: { t: GrammarTable }) {
+  // 手機版每一列是 grid，欄數從這裡帶進 CSS
+  const style = { '--cols': t.cols.length } as CSSProperties;
   return (
-    <table className="g-table" role="table">
+    <table className="g-table" role="table" style={style}>
       <thead role="rowgroup">
         <tr role="row">
           <td className="gt-corner" aria-hidden="true" />
-          {t.cols.map((c) => <th key={c} scope="col" role="columnheader">{c}</th>)}
+          {t.cols.map((c) => <th key={c} scope="col" role="columnheader"><Jp text={c} ja={false} /></th>)}
         </tr>
       </thead>
       <tbody role="rowgroup">
         {t.rows.map(([head, cells]) => (
           <tr key={head} role="row">
-            <th scope="row" role="rowheader">{head}</th>
+            <th scope="row" role="rowheader"><Jp text={head} ja={false} /></th>
             {cells.map(([jp, zh]) => (
               <td key={jp} role="cell">
                 <Jp as="p" className="gt-jp" text={jp} />

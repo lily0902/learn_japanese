@@ -620,19 +620,26 @@ body.no-furi .vcard:not(.show) .v-acc { visibility: hidden; }
   font-size: 13px; font-weight: 700; color: var(--ai); letter-spacing: .08em; text-align: left;
   padding: 6px 12px; line-height: 1.5;
 }
+/* 標題裡的假名（が・は）通常就是那一列在比的東西：13px 的日文字體太細，放大到跟內文差不多 */
+.g-table th .ja-frag { font-size: 1.3em; font-weight: 600; line-height: 1; }
 .g-table thead > tr > * { border-bottom: 2px solid var(--ai); }
 .g-table tbody th { white-space: nowrap; vertical-align: middle; }
 .g-table td { padding: 8px 12px; vertical-align: top; }
 .g-table tbody > tr > * { border-bottom: 1px solid var(--line); }
 .gt-jp { font-size: 19px; line-height: 1.9; }
-/* 變化的部分用文法的藍字，不用螢光筆：表格裡每格都有，全用黃底就沒有重點了 */
-.gt-jp mark { background: none; color: var(--ai); padding: 0; }
+/* 重點（變化的語尾、句子的焦點）用文法的藍字，不用螢光筆：表格裡每格都有，全用黃底就沒有重點了 */
+/* 淺色模式的藍跟黑很接近，手機上分不出來：再加底線，不只靠顏色 */
+.gt-jp mark {
+  background: none; color: var(--ai); padding: 0;
+  text-decoration: underline 2px color-mix(in srgb, var(--ai) 55%, transparent);
+  text-underline-offset: 5px; text-decoration-skip-ink: none;
+}
 .gt-zh { font-size: 14px; color: var(--ink-2); line-height: 1.5; }
 @media (max-width: 520px) {
   /* 手機放不下「列標題＋兩欄日文」：列標題移到那一列上方 */
   .g-table, .g-table thead, .g-table tbody { display: block; }
-  /* 每一列各自是 grid：要固定兩等分，欄位上下才對得齊 */
-  .g-table tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* 每一列各自是 grid：要固定等分，欄位上下才對得齊。--cols 由元件依欄數帶入 */
+  .g-table tr { display: grid; grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr)); }
   .g-table .gt-corner { display: none; }
   /* 左邊不留白，跟上面的說明文字對齊，也讓「起きませんでした」在窄螢幕放得下一行 */
   .g-table th, .g-table td { padding-left: 0; padding-right: 8px; }
