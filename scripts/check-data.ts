@@ -76,8 +76,15 @@ function walkUnit(u: Unit) {
 
   u.grammar.forEach((g, gi) => {
     const w = at(`文法${gi + 1}`);
-    [g.t, g.jt ?? '', g.f, ...g.d, ...g.ex.map((e) => e[0]), g.n ?? '', g.c?.q ?? '', ...(g.c?.o ?? [])].forEach((s) => checkText(w, s));
-    [g.f, ...g.d, g.n ?? '', g.c?.q ?? ''].forEach((s) => collectZhRuby(w, s));
+    // 說明裡的對照表攤平成字串：欄、列標題是中文，格子的日文另外列，才能跟例句一樣檢查讀音
+    const desc = g.d.flatMap((p) => (typeof p === 'string' ? [p] : [...p.cols, ...p.rows.map((r) => r[0])]));
+    const tableJp = g.d.flatMap((p) => (typeof p === 'string' ? [] : p.rows.flatMap((r) => r[1].map((cell) => cell[0]))));
+    const more = g.more ? [g.more.t, ...g.more.d] : [];
+    [g.t, g.jt ?? '', g.f, ...desc, ...tableJp, ...more, ...g.ex.map((e) => e[0]), g.n ?? '', g.c?.q ?? '', ...(g.c?.o ?? [])].forEach((s) => checkText(w, s));
+    [g.f, ...desc, ...more, g.n ?? '', g.c?.q ?? ''].forEach((s) => collectZhRuby(w, s));
+    g.d.forEach((p) => {
+      if (typeof p !== 'string' && p.rows.some((r) => r[1].length !== p.cols.length)) err(w, '對照表的格子數跟欄標題對不起來');
+    });
     if (g.ex.length < 2) warnings.push(`${w} 例句少於 2 句`);
     if (g.c && g.c.o.length < 2) err(w, '小試身手選項不足');
     if (g.c && new Set(g.c.o).size !== g.c.o.length) err(w, '小試身手有重複選項');
@@ -599,7 +606,7 @@ for (const u of UPDATES) {
 const COUNTS_FILE = new URL('./content-counts.json', import.meta.url);
 const counts = Object.fromEntries(UNITS.map((u) => [u.id, {
   vocab: u.vocab.length,
-  grammar: u.grammar.reduce((n, g) => n + 1 + g.d.length + g.ex.length + (g.n ? 1 : 0) + (g.c ? 1 : 0), 0),
+  grammar: u.grammar.reduce((n, g) => n + 1 + g.d.length + (g.more?.d.length ?? 0) + g.ex.length + (g.n ? 1 : 0) + (g.c ? 1 : 0), 0),
   dialogue: u.dialogue.lines.length,
   practice: u.practice.length,
 }]));

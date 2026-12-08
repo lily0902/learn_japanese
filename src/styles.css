@@ -69,7 +69,7 @@
     --bad-soft: #3D2320;
     --warn: #F1C96B;
     --warn-soft: #3A3120;
-    --marker: rgba(240, 200, 60, 0.28);
+    --marker: rgba(240, 200, 60, 0.4);
     --shadow-1: 0 1px 2px rgba(0, 0, 0, .3);
     --shadow-2: 0 4px 18px rgba(0, 0, 0, .35);
     color-scheme: dark;
@@ -97,7 +97,7 @@
   --bad-soft: #3D2320;
   --warn: #F1C96B;
   --warn-soft: #3A3120;
-  --marker: rgba(240, 200, 60, 0.28);
+  --marker: rgba(240, 200, 60, 0.4);
   --shadow-1: 0 1px 2px rgba(0, 0, 0, .3);
   --shadow-2: 0 4px 18px rgba(0, 0, 0, .35);
   color-scheme: dark;
@@ -583,12 +583,12 @@ body.no-furi .vcard:not(.show) .v-acc { visibility: hidden; }
 .pl-body ul { margin: 0; padding-left: 18px; }
 .pl-body b { color: var(--ai); margin-right: 6px; }
 /* 遮住中文：字變透明、只留模糊的陰影。不用 filter: blur，不然鍵盤的 focus 外框也會一起糊掉 */
-.zh-cover .v-zh, .zh-cover .ex-zh, .zh-cover .bubble .b-zh {
+.zh-cover .v-zh, .zh-cover .ex-zh, .zh-cover .gt-zh, .zh-cover .bubble .b-zh {
   color: transparent; text-shadow: 0 0 7px var(--ink-2); user-select: none; cursor: pointer;
   transition: color var(--dur), text-shadow var(--dur), filter var(--dur) var(--ease-out);
 }
 .zh-cover .show .v-zh, .zh-cover .v-zh.show { color: var(--ink); text-shadow: none; user-select: auto; }
-.zh-cover .show .ex-zh, .zh-cover .ex-zh.show,
+.zh-cover .show .ex-zh, .zh-cover .ex-zh.show, .zh-cover .gt-zh.show,
 .zh-cover .bubble .show .b-zh, .zh-cover .bubble .b-zh.show { color: var(--ink-2); text-shadow: none; user-select: auto; }
 
 /* Grammar */
@@ -601,19 +601,56 @@ body.no-furi .vcard:not(.show) .v-acc { visibility: hidden; }
 .g-head h3 { font-family: var(--font-ja); font-weight: 600; font-size: clamp(22px, 4.6vw, 28px); margin-top: 8px; line-height: 1.7; }
 .g-mean { color: var(--ink-2); font-weight: 500; }
 .g-jt { margin-top: 2px; font-size: 14px; color: var(--ink-2); }
-.g-body { padding: 16px 20px 20px; display: grid; gap: 16px; }
+/* minmax(0, 1fr)：不然例句這種不能斷的長句會把整欄撐得比卡片寬，手機上說明的右邊就被切掉 */
+.g-body { padding: 16px 20px 20px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .formula {
   border: 2px solid var(--ai); border-radius: var(--r); padding: 12px 14px; background: var(--ai-soft);
   display: grid; gap: 4px;
 }
 .formula .f-label { font-size: 12px; font-weight: 700; color: var(--ai); letter-spacing: .1em; }
 .formula .f-text { font-size: 17px; line-height: 2; color: var(--ink); }
-.g-desc p + p { margin-top: 8px; }
+/* 說明是整頁最長的中文：一行約 36 字、段落之間留得出空隙，眼睛換行才不會跳錯行 */
+.g-desc { max-width: 36em; font-size: 17px; line-height: 1.8; }
+.g-desc > * + * { margin-top: 14px; }
 .g-desc .jp, .note .jp { font-weight: 600; }
+
+/* 說明裡的對照表：用線分隔，不再套一層卡片 */
+.g-table { width: 100%; border-collapse: collapse; }
+.g-table th {
+  font-size: 13px; font-weight: 700; color: var(--ai); letter-spacing: .08em; text-align: left;
+  padding: 6px 12px; line-height: 1.5;
+}
+.g-table thead > tr > * { border-bottom: 2px solid var(--ai); }
+.g-table tbody th { white-space: nowrap; vertical-align: middle; }
+.g-table td { padding: 8px 12px; vertical-align: top; }
+.g-table tbody > tr > * { border-bottom: 1px solid var(--line); }
+.gt-jp { font-size: 19px; line-height: 1.9; }
+/* 變化的部分用文法的藍字，不用螢光筆：表格裡每格都有，全用黃底就沒有重點了 */
+.gt-jp mark { background: none; color: var(--ai); padding: 0; }
+.gt-zh { font-size: 14px; color: var(--ink-2); line-height: 1.5; }
+@media (max-width: 520px) {
+  /* 手機放不下「列標題＋兩欄日文」：列標題移到那一列上方 */
+  .g-table, .g-table thead, .g-table tbody { display: block; }
+  /* 每一列各自是 grid：要固定兩等分，欄位上下才對得齊 */
+  .g-table tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .g-table .gt-corner { display: none; }
+  /* 左邊不留白，跟上面的說明文字對齊，也讓「起きませんでした」在窄螢幕放得下一行 */
+  .g-table th, .g-table td { padding-left: 0; padding-right: 8px; }
+  .g-table tbody th { grid-column: 1 / -1; padding-top: 10px; padding-bottom: 0; border-bottom: 0; }
+  .gt-jp { font-size: 17px; }
+}
+
+/* 補充說明：預設收起來 */
+.g-more { padding-top: 6px; border-top: 1px dashed var(--line-strong); }
+/* 標題在手機上會換行：箭頭對齊第一行，不要跑到兩行中間 */
+/* 跟 .pitfalls 共用的 summary 樣式寫在後面，這裡多一層 .g-desc 才蓋得過 */
+.g-desc .g-more summary { align-items: flex-start; font-size: 15px; line-height: 1.6; padding: 6px 0; }
+.g-desc .g-more summary::before { margin-top: 8px; }
+.g-more-body { display: grid; gap: 10px; padding: 6px 0 2px 21px; font-size: 16px; }
 .examples h4 { font-size: 15px; color: var(--ink-2); margin-bottom: 8px; display: flex; align-items: center; gap: 6px; }
 .ex-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .ex {
-  display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: center;
+  display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: center;
   padding: 10px 12px; background: var(--paper); border-radius: var(--r-sm);
 }
 .ex-jp { font-size: 18px; line-height: 2; }
@@ -739,17 +776,17 @@ body.no-furi .vcard:not(.show) .v-acc { visibility: hidden; }
 .say-tip { font-size: 14px; color: var(--ink-2); }
 .say .grades { margin-top: 10px; }
 .pitfalls { margin-top: 14px; padding-top: 10px; border-top: 1px dashed var(--line-strong); }
-.pitfalls summary {
+.pitfalls summary, .g-more summary {
   display: inline-flex; align-items: center; gap: 8px; min-height: 36px; cursor: pointer; list-style: none;
   font-size: 14px; font-weight: 700; color: var(--ai); border-radius: 6px;
 }
-.pitfalls summary::-webkit-details-marker { display: none; }
-.pitfalls summary::before {
-  content: ""; width: 7px; height: 7px; margin: 0 2px;
+.pitfalls summary::-webkit-details-marker, .g-more summary::-webkit-details-marker { display: none; }
+.pitfalls summary::before, .g-more summary::before {
+  content: ""; flex: none; width: 7px; height: 7px; margin: 0 2px;
   border-right: 2px solid currentColor; border-bottom: 2px solid currentColor;
   transform: rotate(-45deg); transition: transform var(--dur-fast) var(--ease-out);
 }
-.pitfalls[open] summary::before { transform: translateY(-2px) rotate(45deg); }
+.pitfalls[open] summary::before, .g-more[open] summary::before { transform: translateY(-2px) rotate(45deg); }
 .pitfalls ul { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 10px; }
 .pitfalls li { display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: start; }
 .pitfalls li > .ic { color: var(--bad); margin-top: 9px; }

@@ -14,6 +14,18 @@ import type { StepKey } from '../state/types';
  */
 export type Vocab = [jp: string, zh: string, pos?: string, ff?: string];
 
+/**
+ * 說明裡的對照表，例如動詞的四種變化。比一串「A（意思）、B（意思）…」好掃讀。
+ * 格子是 [日文, 中文]：日文裡的 **重點** 會用藍字標出變化的部分，中文跟著「遮住中文」一起遮。
+ * 手機上列標題會移到那一列上方，表格才放得下兩欄日文。
+ */
+export interface GrammarTable {
+  /** 欄標題 */
+  cols: string[];
+  /** [列標題, 這一列每一欄的格子] */
+  rows: [head: string, cells: [jp: string, zh: string][]][];
+}
+
 export interface GrammarPoint {
   /** 句型標題：日文要標讀音（沒標讀音的漢字會用中文字體顯示，例如「名詞」「動詞」這種說明用的詞） */
   t: string;
@@ -23,8 +35,10 @@ export interface GrammarPoint {
   m: string;
   /** 接續公式 */
   f: string;
-  /** 說明段落 */
-  d: string[];
+  /** 說明段落：一段一個字串，也可以穿插對照表。只放這課就要懂的，一段講一件事 */
+  d: (string | GrammarTable)[];
+  /** 補充說明：預設收起來。現在用不到、但想知道再點開的背景知識，t 是點開的標題 */
+  more?: { t: string; d: string[] };
   /** 例句 [日文, 中文] */
   ex: [string, string][];
   /** 注意／台灣人常犯的錯 */

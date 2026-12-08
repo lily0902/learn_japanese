@@ -4,7 +4,7 @@ import { Jp, renderRich } from '../components/Jp';
 import { CoverToggle, cx, focusLost, rescueFocus, Zh } from '../components/Misc';
 import { SpeakButton } from '../components/SpeakButton';
 import { toast } from '../components/Toast';
-import type { GrammarPoint } from '../data/types';
+import type { GrammarPoint, GrammarTable } from '../data/types';
 import { shuffle } from '../lib/random';
 import type { StepProps } from '../pages/UnitPage';
 import { addSentenceCards, scheduleNumberCards } from '../state/actions';
@@ -77,6 +77,36 @@ function MiniCheck({ c }: { c: NonNullable<GrammarPoint['c']> }) {
   );
 }
 
+/**
+ * 說明裡的對照表。手機上 tr 會改成 grid（列標題移到上方），所以每個元素都補上 role：
+ * 改了 display 的表格，有些瀏覽器會把表格語意拿掉。
+ */
+function DescTable({ t }: { t: GrammarTable }) {
+  return (
+    <table className="g-table" role="table">
+      <thead role="rowgroup">
+        <tr role="row">
+          <td className="gt-corner" aria-hidden="true" />
+          {t.cols.map((c) => <th key={c} scope="col" role="columnheader">{c}</th>)}
+        </tr>
+      </thead>
+      <tbody role="rowgroup">
+        {t.rows.map(([head, cells]) => (
+          <tr key={head} role="row">
+            <th scope="row" role="rowheader">{head}</th>
+            {cells.map(([jp, zh]) => (
+              <td key={jp} role="cell">
+                <Jp as="p" className="gt-jp" text={jp} />
+                <Zh className="gt-zh">{zh}</Zh>
+              </td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
 function GrammarCard({ g, i, fresh }: { g: GrammarPoint; i: number; fresh: boolean }) {
   return (
     <article className={cx('gpoint', fresh && 'fresh')}>
@@ -93,7 +123,17 @@ function GrammarCard({ g, i, fresh }: { g: GrammarPoint; i: number; fresh: boole
           <Jp className="f-text" text={g.f} ja={false} />
         </div>
         <div className="g-desc">
-          {g.d.map((para, k) => <Jp as="p" key={k} text={para} ja={false} />)}
+          {g.d.map((para, k) => (typeof para === 'string'
+            ? <Jp as="p" key={k} text={para} ja={false} />
+            : <DescTable key={k} t={para} />))}
+          {g.more && (
+            <details className="g-more">
+              <summary><Jp text={g.more.t} ja={false} /></summary>
+              <div className="g-more-body">
+                {g.more.d.map((para, k) => <Jp as="p" key={k} text={para} ja={false} />)}
+              </div>
+            </details>
+          )}
         </div>
         <div className="examples">
           <h4><Icon name="pencil" className="ic-sm" />例句</h4>
